@@ -541,7 +541,7 @@ A separate experiment uses public Polish SmPCs to evaluate the optional extracti
 \section{Testing Strategy}\label{sec:testing-strategy}
 
 The evaluation followed a medication assessment from the calculation of renal function through rule selection to the action or reason for manual review returned for each medicine.
-The tests ran the same Go functions used by the server at RenalSafe revision \texttt{c5fefba}.\footnote{The \href{https://github.com/timGalk/renalsafe/tree/c5fefba/core/internal}{Go tests} and the \href{https://github.com/timGalk/renalsafe/blob/c5fefba/data/user-cases.json}{synthetic patient cases} are available at this revision.}
+The tests exercised the same Go functions that the server calls for a medication assessment.\footnote{The project repository contains the \href{https://github.com/timGalk/renalsafe/tree/c5fefba/core/internal}{test code} and the \href{https://github.com/timGalk/renalsafe/blob/c5fefba/data/user-cases.json}{synthetic patient cases}.}
 For Cockcroft--Gault, the calculator tests used hand-calculated reference values.
 For CKD-EPI, six reference values were calculated separately using 60-digit decimal arithmetic, with creatinine values below, at, and above the breakpoint for each sex.
 All six estimates agreed with their references within an absolute tolerance of \(10^{-9}\) in the reported units.
@@ -669,10 +669,9 @@ Every model accepts at least 400,000 tokens of context, so each SmPC, at roughly
 
 Each of nine models received the same numbered evidence blocks from SmPC sections 4.1--4.4 and 5.2, the product context, and the instruction to cite the block supporting each extracted value.
 Each model processed each document three times, yielding 189 requests.
-All outcomes were retained, including malformed and truncated responses.
+All outcomes were retained, including malformed and truncated responses.\footnote{The project repository contains the \href{https://github.com/timGalk/renalsafe/tree/c5fefba/experiments/modal-comparison/results}{archived responses} and the \href{https://github.com/timGalk/renalsafe/blob/c5fefba/experiments/modal-comparison/report/runs.csv}{results for each request}.}
 GPT-5.4 mini, the application's default model, was called through the application's own adapter, where the provider enforces the response schema.
 The eight open-weight models were called through Modal's hosted endpoints~\cite{miscModalModelAPIs}, with the schema given only in the prompt.
-All responses are published in the RenalSafe repository~\cite{miscRenalSafeRepo}.
 
 Each response was checked twice, and findings that passed were turned into rule drafts where possible.
 Table~\ref{tab:extraction-scoring-examples} shows six recorded findings and how each of them was treated.
