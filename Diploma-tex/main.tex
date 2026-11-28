@@ -539,9 +539,88 @@ Software tests and synthetic patient cases exercise the medication assessment wo
 A separate experiment uses public Polish SmPCs to evaluate the optional extraction step during rule preparation.
 
 \section{Testing Strategy}\label{sec:testing-strategy}
+
+The evaluation followed a medication assessment from the calculation of renal function through rule selection to the action or reason for manual review returned for each medicine.
+The tests ran the same Go functions used by the server at RenalSafe revision \texttt{c5fefba}.\footnote{The \href{https://github.com/timGalk/renalsafe/tree/c5fefba/core/internal}{Go tests} and the \href{https://github.com/timGalk/renalsafe/blob/c5fefba/data/user-cases.json}{synthetic patient cases} are available at this revision.}
+For Cockcroft--Gault, the calculator tests used hand-calculated reference values.
+For CKD-EPI, six reference values were calculated separately using 60-digit decimal arithmetic, with creatinine values below, at, and above the breakpoint for each sex.
+All six estimates agreed with their references within an absolute tolerance of \(10^{-9}\) in the reported units.
+Entering the same creatinine concentration as \(1\,\mathrm{mg/dL}\) or \(88.4\,\mu\mathrm{mol/L}\) also produced identical calculator output.
+
+Two sets of cases tested different decisions.
+The first paired fictional patients with official product documents and left the knowledge base without approved rules.
+The second used a fictional product with two rules marked as approved so that the expected action was known on either side of a threshold.
+The renal calculator, rule validation, and decision engine test suites all passed.
+These tests establish software behaviour for specified inputs. Clinical accuracy would require independently reviewed dosing decisions.
+
 \section{Synthetic Patient Cases}\label{sec:synthetic-patient-cases}
+
+The 39 requests covered seven products.
+Four were antibiotics (Meronem, Ceftazidime Kabi, Tartriakson, and Cayston), and the other three were Metoclopramide hameln, Sugammadex Reddy, and Paracetamol MEDICINAE.
+The tests verified the stored PDF and text hashes and checked the product context quotations against the source text.
+Each product had a baseline case with an expected creatinine clearance (CrCl) of \(25\,\mathrm{mL/min}\).
+Nine additional Meronem cases varied the creatinine input to produce CrCl values close to or at selected boundaries, including \(9.99\), \(10\), and \(10.01\,\mathrm{mL/min}\).
+Other cases changed the available measurements, the patient's eligibility for estimation, or the medication list.
+
+All 39 requests produced the expected warnings and returned the expected renal function metrics.
+The calculator returned both CrCl and indexed eGFR in 22 requests.
+It returned indexed eGFR alone when weight, height, or confirmation of actual body weight was missing, accounting for three cases.
+In the remaining 14 cases it withheld both estimates, for reasons including suspected acute kidney injury, a stale measurement, and invalid creatinine bounds.
+
+One request contained two medicines and another contained three, giving 42 medication results across the 39 requests.
+The engine returned them in the submitted order.
+It reported that no approved rule was available in 41 results. In the remaining case, the request omitted the indication and the engine reported an incomplete medication context.
+All 42 required manual review and contained no dosing action.
+Thus, even when the calculator returned both estimates, the source document alone could not trigger a recommendation.
+
 \section{Evaluation of Rule Matching}\label{sec:rule-matching-evaluation}
+
+The two fictional rules used Cockcroft--Gault CrCl and met at \(30\,\mathrm{mL/min}\).
+The lower interval, \([0,30)\), specified \emph{avoid}. The upper interval, \([30,\infty)\), specified \emph{no change}.
+The boundary test used the creatinine value giving exactly \(30\,\mathrm{mL/min}\) and the next representable floating-point value on either side of that input.
+The engine returned \emph{avoid} just below the clearance threshold and \emph{no change} at and just above it.
+This distinguishes matching on the unrounded estimate from matching on the value displayed to the user.
+
+Changing only the product, form, route, or indication prevented a match.
+Marking the rules as pending, rejected, or superseded also led to manual review, as did an approval dated after the assessment.
+In a separate test with the stored Pradaxa candidate, its pending status prevented the engine from applying it even when the requested medication context matched.
+Repeating an assessment 100 times with the same request and knowledge snapshot produced the same result digest on every repetition.
+
+The prescription check was tested separately from selection of the rule.
+One fictional rule specified a maximum single dose of 10~mg and a minimum interval of 24~hours.
+The engine classified 10~mg every 24~hours as within the rule limits and 11~mg every 12~hours as outside them.
+A prescription expressed in grams required manual review because its dose unit differed from the unit stored in the rule.
+
 \section{Example Recommendations}\label{sec:example-recommendations}
+
+Table~\ref{tab:synthetic-assessment-pair} shows two assessments of the same fictional product in the same patient.
+The patient was a 70-year-old man weighing 72~kg, with stable renal function and a serum creatinine concentration of \(7/3\,\mathrm{mg/dL}\).
+Substitution into Equation~\eqref{eq:cockcroft-gault} gives a CrCl of \(30\,\mathrm{mL/min}\).
+Only the second request included uncertainty bounds for the creatinine measurement.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Matched rule and manual review in a synthetic case]{Recorded assessments of a fictional product. Adding creatinine bounds produced a CrCl range that crossed the threshold of \(30\,\mathrm{mL/min}\).}
+    \label{tab:synthetic-assessment-pair}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.31\linewidth}*{2}{>{\raggedright\arraybackslash}X}@{}}
+        \toprule
+        & Point estimate only & With measurement bounds \\
+        \midrule
+        Creatinine bounds (mg/dL) & Unspecified & \(2.0\)--\(3.0\) \\
+        CrCl estimate (mL/min) & \(30\) & \(30\) \\
+        CrCl values used for matching (mL/min) & \(30\) & \(23.33\)--\(35.00\) \\
+        Medication result & Rule matched & Manual review required \\
+        Dosing action & No change & None \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The first result identified the matched rule as \texttt{high} (version \texttt{fixture-1}).
+Its explanation cited page~1 of the fictional source, version \texttt{fixture-v1}, section \texttt{fixture}.
+The quoted passage includes the words \emph{Renal boundary 30} and explicitly identifies itself as a software test.
+In the second assessment, the highest creatinine value gave the lowest clearance, \(70/3 \approx 23.33\,\mathrm{mL/min}\), while the lowest creatinine value gave \(35\,\mathrm{mL/min}\).
+The two ends of this interval fall under different rules.
+The engine therefore withheld the action and recorded that the uncertainty interval crossed a rule boundary, even though the point estimate still equalled \(30\,\mathrm{mL/min}\).
 
 \section{Evaluation of Model-Assisted Rule Extraction}
 \label{sec:extraction-evaluation}
