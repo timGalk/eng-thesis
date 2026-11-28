@@ -1,0 +1,52 @@
+% Compile with pdflatex to regenerate backend-packages.pdf.
+\documentclass[tikz,border=2pt]{standalone}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{183643}
+\definecolor{teal}{HTML}{19645E}
+\definecolor{pale}{HTML}{EEF5F4}
+\definecolor{grayblue}{HTML}{576974}
+\begin{document}
+\begin{tikzpicture}[
+    x=1cm, y=1cm, font=\sffamily\small, text=ink,
+    pkg/.style={draw=grayblue, rounded corners=3pt, line width=.65pt, fill=white,
+                minimum height=1.05cm, align=center, inner sep=2pt},
+    core/.style={pkg, draw=teal},
+    imp/.style={-{Stealth[length=1.6mm]}, draw=ink, line width=.7pt},
+    layer/.style={anchor=west, align=left, text width=2.5cm},
+    sub/.style={font=\sffamily\footnotesize}
+]
+  % Layer labels.
+  \node[layer] at (0,4.35) {\textbf{Entry points}\\{\footnotesize start the program}};
+  \node[layer] at (0,2.55) {\textbf{Adapters}\\{\footnotesize talk to external systems}};
+  \node[layer, text=teal] at (0,.70) {\textbf{Core}\\{\footnotesize clinical logic, no external access}};
+
+  % Entry points.
+  \node[pkg, minimum width=9.95cm] (server) at (7.875,4.35)
+    {\textbf{cmd/renalsafe-server}\\{\footnotesize creates the adapters and starts the HTTP server and the extraction worker}};
+  \node[pkg, minimum width=2.3cm] (cli) at (14.45,4.35)
+    {\textbf{cmd/renalsafe}\\{\footnotesize offline tool}};
+
+  % Adapters: each one connects the program to one external system.
+  \node[pkg, minimum width=2.3cm] (http)  at (4.05,2.55)  {\textbf{httpapi}\\{\footnotesize browser}};
+  \node[pkg, minimum width=2.3cm] (store) at (6.60,2.55)  {\textbf{store}\\{\footnotesize PostgreSQL}};
+  \node[pkg, minimum width=2.3cm] (extr)  at (9.15,2.55)  {\textbf{extraction}\\{\footnotesize LLM provider}};
+  \node[pkg, minimum width=2.3cm] (evid)  at (11.70,2.55) {\textbf{evidence}\\{\footnotesize PDF tools}};
+
+  % Core: deterministic clinical logic.
+  \filldraw[draw=teal, fill=pale, rounded corners=4pt, line width=.65pt] (2.90,-.05) rectangle (12.85,1.45);
+  \node[core, minimum width=2.5cm] (renal) at (4.30,.70)  {\textbf{renal}\\{\footnotesize eGFR and CrCl}};
+  \node[core, minimum width=4.0cm] (dec)   at (7.875,.70) {\textbf{decision}\\{\footnotesize Assess(request, snapshot)}};
+  \node[core, minimum width=2.5cm] (rules) at (11.45,.70) {\textbf{rules}\\{\footnotesize approved rules}};
+
+  % Imports: an arrow from A to B means that package A imports package B.
+  \foreach \p in {http, store, extr, evid}
+    \draw[imp] (server.south -| \p.north) -- (\p.north);
+  \draw[imp] (http) -- (store);
+  \draw[imp] (store) -- (extr);
+  \draw[imp] (extr) -- (evid);
+  \draw[imp] (store.south) -- (store.south |- dec.north);
+  \draw[imp] (dec) -- (renal);
+  \draw[imp] (dec) -- (rules);
+  \draw[imp] (cli.south) |- (12.85,.70);
+\end{tikzpicture}
+\end{document}

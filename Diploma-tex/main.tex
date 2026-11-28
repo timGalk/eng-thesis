@@ -71,8 +71,12 @@ These documents are official and reliable, but they are not convenient for autom
 They are usually available as PDF files, and relevant information may be spread across different sections, such as dosage, contraindications, warnings, and pharmacokinetics. 
 This makes renal dose checking repetitive and time-consuming, especially when a patient receives several drugs at the same time.
 
-This project was motivated by the idea that official drug information can be organized into a structured knowledge base and used by a software system to support renal dose adjustment. 
-The goal is not to replace clinical judgement, but to make the lookup process more transparent, consistent, and easier to review.
+The idea for RenalSafe was developed together with Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor of this thesis, in the partnership described in Section~\ref{sec:selected-drug-groups}.
+It grew out of practical difficulties physicians face in their everyday work when checking renal dosing information for individual medicines.
+Dr~Góral helped shape the project around this recurring task, with the aim of reducing the effort needed to find and review the relevant guidance.
+
+RenalSafe addresses this problem by organizing official drug information into a structured knowledge base that supports renal dose checking and keeps each recommendation traceable to its source.
+The intended benefit is to make the lookup process more transparent, consistent, and easier for a clinician to review.
 
 \section{Goal of the Thesis}\label{sec:goal-thesis}
 
@@ -272,9 +276,102 @@ If the system cannot identify a single applicable rule, it displays \emph{manual
 This chapter specifies the requirements of the prototype and describes the drugs and source documents used to prepare its rules.
 
 \section{Functional Requirements}\label{sec:functional-requirements}
+
+The requirements follow the thesis aim of supporting a physician who checks a patient's medication list against renal dosing guidance from selected Polish SmPCs.
+They cover the assessment workflow and the preparation of the knowledge needed to produce a source-supported result.
+The prototype must provide the following functions.
+
+\begin{enumerate}
+    \item Accept a synthetic patient case, a dated serum creatinine observation with an explicit unit, and the patient parameters needed for renal function estimation.
+    For each medicine, the user must specify the product, pharmaceutical form, route of administration and indication.
+    \item Calculate Cockcroft--Gault creatinine clearance and the 2021 CKD-EPI creatinine estimate of eGFR when the required inputs and scope conditions are satisfied.
+    The result must identify the equation, value and unit, and explain why an estimate is unavailable.
+    The equations and their inputs are described in Section~\ref{sec:renal-function-calculator}.
+    \item Represent renal dosing guidance as rules tied to a specific medication context, renal metric and interval.
+    A rule must retain its action, any dosing instructions and conditions, and the source passage supporting it.
+    \item Evaluate each medicine against approved rules and return the applicable action with a short explanation and source reference.
+    If the available information does not establish a unique applicable rule, return a reason for manual review.
+    When a proposed dose and interval are supplied, check them only against explicit limits stored in the matched rule.
+    \item Allow a reviewer to import an SmPC, inspect its text alongside the original PDF, and prepare or edit a candidate rule without changing the program code.
+    A pharmacist must be able to approve or reject the candidate after inspecting its source and applicability.
+    Candidate preparation and approval must be distinct operations.
+    \item Present these functions through a web interface with separate physician and pharmacist workflows.
+    The physician must be able to inspect renal estimates, per-medicine results and source evidence, while the pharmacist must be able to review the proposed rule and its supporting passage together.
+    \item Save assessments with their inputs, results and the knowledge version used, and record changes to source documents and rules.
+    A saved result must remain traceable to the measurement and rule versions that produced it.
+\end{enumerate}
+
+The engineering scope is limited to a selected set of products and the renal intervals stated in their source documents.
+Established renal equations are used, and the project develops the surrounding software and knowledge representation.
+Optional model-assisted extraction supports candidate preparation, as described in Section~\ref{ssec:model-assisted-preparation}.
+Every candidate follows the same review requirements regardless of how it was prepared.
+
 \section{Non-Functional Requirements}\label{sec:non-functional-requirements}
+
+The assessment must be deterministic and reproducible.
+The same patient inputs, assessment time, calculator policy and knowledge snapshot must produce the same result.
+Missing inputs, unsupported estimation conditions, gaps in rule coverage and ambiguous matches must produce an explicit reason for manual review.
+A displayed recommendation must identify the renal metric and the source supporting the selected action.
+
+Source traceability must survive changes to the knowledge base.
+The system must retain the imported PDF, extracted text, source URL and version information, together with the section, page and quotation used by each rule.
+Earlier assessments must remain available with their original evidence after a document or rule is superseded.
+Changes that affect an assessment or review decision must be saved consistently so that a partial operation cannot leave the result without its supporting records.
+
+The prototype uses synthetic patient data and runs independently of hospital information and e-prescription systems.
+Access to patient cases, rule review and account management must be controlled by authenticated user roles and checked by the server.
+The evaluation uses fictional patient records, and external model requests for candidate extraction are limited to public product information.
+The thesis demonstrates an academic prototype.
+Clinical deployment, regulatory assessment and the processing of real patient records require separate work.
+
+The interface must make the outcome, reason for manual review and source evidence easy to locate.
+Inputs must display their units, and estimates and dosing results must be presented so that users can distinguish them.
+Entering a case, locating the reason for a result and opening the cited passage provide concrete tasks for a basic usability assessment with synthetic data.
+
+The implementation must separate calculation, rule evaluation, document processing and persistence so that each can be inspected and tested independently.
+The local deployment and its dependencies must be documented, including the licences of reused components.
+Verification must cover numerical reference values, interval boundaries, missing inputs, rule review states and source traceability.
+Chapter~\ref{ch:testing} reports the software checks and their limitations.
 \section{Selected Drug Groups}\label{sec:selected-drug-groups}
+
+The initial list of medicines was developed as part of a partnership with Wojewódzki Szpital Specjalistyczny we Wrocławiu, in consultation with Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor of this thesis.
+The list covered antibiotics, sedatives and antipsychotics, neuromuscular blocking and reversal agents, opioids and other analgesics, gastrointestinal medicines and antiemetics, and cardiovascular and endocrine medicines.
+It provided the starting point for selecting the products used in the prototype.
+Dr~Góral also advised distinguishing oral and intravenous formulations when looking up renal dosing guidance in a product's SmPC.
+
+The synthetic patient cases in Section~\ref{sec:synthetic-patient-cases} used seven medicines from this list.
+Four were antibiotics (meropenem, ceftazidime, ceftriaxone and aztreonam).
+The other three were metoclopramide, sugammadex and paracetamol.
+Each case identified the specific product and route, for example intravenous meropenem (Meronem) or inhaled aztreonam (Cayston).
+
 \section{Source Documents and Manual Rule Preparation}\label{sec:source-documents}
+
+The source collection starts from the medicine list described in Section~\ref{sec:selected-drug-groups}.
+For each selected medicine, a specific product, strength, pharmaceutical form and route are identified before its SmPC is collected.
+Polish-language documents are obtained from the Register of Medicinal Products, introduced in Section~\ref{sec:healthcare-data-platforms}, or from the European Medicines Agency.
+The original PDF, source URL, retrieval time and separate checksums of the PDF and extracted text are retained.
+The retrieval date identifies when a copy was obtained and must be distinguished from a revision date stated in the document.
+
+Manual preparation begins by checking the product identity and the scope of the document.
+A PDF may cover several strengths or formulations, so the reviewer must identify which pages apply to the selected context.
+The reviewer then inspects section~4.2 for dosing instructions and checks related information in sections~4.1, 4.3--4.5 and 5.2 for indications, contraindications, warnings, interactions and pharmacokinetic context~\cite{miscEuropeanCommissionSmPCGuideline}.
+The extracted text helps locate passages, while the original PDF is used to inspect table headings, row alignment and footnotes.
+
+For each candidate rule, the reviewer records the medication context, renal metric and unit, lower and upper interval bounds, whether each bound is included, and the stated action.
+Any dosing text and qualifying conditions must be retained with an exact quotation and its document, section and physical page reference.
+Separate rules can represent separate rows of a renal dosing table.
+A missing interval, an unclear boundary or a condition that the representation cannot express requires further review before an applicable rule can be established.
+Unresolved wording must remain subject to manual review.
+
+The candidate is saved as pending.
+A pharmacist reviews the complete context, checks that the structured interval and action follow from the source, and records approval or rejection for the inspected version.
+The review workflow and its protection against changes during review are described in Section~\ref{sec:knowledge-base-design}.
+Clinician consultation supports product selection and interpretation of the clinical context.
+Enabling a rule in the application additionally requires the recorded pharmacist approval.
+
+The pending Pradaxa candidate illustrates manual preparation from an EMA document in English.
+The seven-product cases in Section~\ref{sec:synthetic-patient-cases} have no approved dosing rules.
+Successful matches are tested with fictional rules in Section~\ref{sec:rule-matching-evaluation}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -438,8 +535,30 @@ A database exclusion constraint uses \texttt{btree\_gist} to combine equality on
 \section{Backend Implementation}
 \label{sec:backend-implementation}
 
-The Go backend separates HTTP request handling, database operations, and assessment logic into the \texttt{httpapi}, \texttt{store}, and \texttt{decision} packages.
-The patient assessment described in Section~\ref{sec:recommendation-workflow} illustrates how the three packages interact.
+The Go backend is a single program whose packages form three layers, shown in Figure~\ref{fig:backend-packages}.
+An arrow from one package to another means that the first imports the second, so every dependency points towards the core.
+The core packages contain the clinical logic and have no access to external systems: \texttt{renal} computes the renal estimates, \texttt{rules} holds a validated snapshot of the approved rules, and \texttt{decision.Assess} receives a request and a snapshot and returns an assessment.
+Each adapter connects the program to one external system: \texttt{httpapi} to the browser, \texttt{store} to PostgreSQL, \texttt{extraction} to a language-model provider, and \texttt{evidence} to the PDF tools.
+Because the core imports no adapter, the deterministic engine can be tested without a server or database, and the offline tool \texttt{cmd/renalsafe} reuses it unchanged.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figs/backend-packages.pdf}
+    \caption[Go package structure of the backend]{Go package structure of the backend. An arrow from A to B means that package A imports package B. Only the main imports are shown; the shared types in \texttt{domain}, used by all packages, and the authentication package are omitted.}
+    \label{fig:backend-packages}
+\end{figure}
+
+The entry point \texttt{cmd/renalsafe-server} reads the configuration, creates the adapters, and passes them to the HTTP server.
+External services are reached through small Go interfaces.
+For example, \texttt{extraction.Provider} requires only the methods \texttt{Model} and \texttt{Extract}, and has implementations for the OpenAI and NVIDIA APIs, selected by an environment variable.
+A different provider therefore requires a configuration change rather than a code change, and a test can supply its own implementation, as the experiment in Section~\ref{sec:extraction-evaluation} did.
+The entry point also starts a background worker that runs extraction jobs, so slow model calls never block an HTTP request.
+
+Two safeguards are implemented once for the whole API.
+Each API route is registered through one wrapper that authenticates the caller and checks the role before the handler runs.
+Each write passes through one store function that opens a transaction, takes a lock so that writes run one at a time, checks again that the caller's session and role are still valid, and reports a violated database constraint as a conflict.
+
+The patient assessment described in Section~\ref{sec:recommendation-workflow} illustrates how \texttt{httpapi}, \texttt{store} and \texttt{decision} interact.
 A physician submits the identifier of a stored creatinine observation together with the current patient parameters and medication list.
 The HTTP handler checks the caller's role and decodes the JSON body into a typed request.
 The decoder rejects unknown fields and repeated keys, so a request containing two different creatinine values under the same key is rejected before it reaches the calculator.
@@ -448,7 +567,7 @@ The handler passes the authenticated caller, patient identifier, and request to 
 For a new assessment, this method checks access to the case and retrieves the selected observation only if it belongs to the patient and has not been superseded.
 It copies the creatinine value, unit, sample time, standardization status, and any uncertainty bounds from that record into the assessment input.
 The store then loads a versioned knowledge snapshot and passes it with the completed request to \texttt{decision.Assess}.
-The decision function operates on these two inputs in memory, which also allows the same function to run in unit tests without an HTTP server or database.
+The decision function operates on these two inputs in memory.
 
 One PostgreSQL transaction saves the assessment, its knowledge snapshot, the link to the observation, and the corresponding audit events.
 The handler returns HTTP~201 with the saved record's location after the transaction commits.
@@ -530,6 +649,41 @@ Counting page breaks before that occurrence gives the physical page on which the
 
 \section{User Interface}\label{sec:user-interface}
 
+The browser interface is a single-page React application served by the Go service.
+After sign-in, the navigation lists only the pages of the user's role.
+A physician sees New assessment, Patients and Saved results; a pharmacist sees Rule review, Source evidence, Rule extraction and Documents; an administrator additionally manages staff accounts, the audit history and the system status.
+Hiding a page only simplifies the interface, because the server authorizes every API request again, as described in Section~\ref{sec:backend-implementation}.
+
+The physician enters an assessment in one form that follows the workflow in Section~\ref{sec:recommendation-workflow}.
+It contains the patient inputs, the clinical scope confirmations required by the calculator, and one or more medicines, each chosen as an exact combination of product, form, route and indication.
+The inputs are kept only in the open browser tab.
+If the physician tries to leave the form with unsaved changes, a dialog offers to keep editing or to discard the changes.
+
+Figure~\ref{fig:ui-assessment-result} shows the saved assessment of the synthetic two-drug example.
+The top card states the overall outcome and its reason, followed by the two renal estimates.
+No approved rule exists for either medicine, so both require manual review and no dose is shown.
+Each medicine expands to show its own result and its sources: the stored SmPC PDF, a link to the official source, and the text of section 4.2 on the same page.
+An optional AI source review sends public label excerpts to the configured provider and lists possible conflicts for the clinician to check; it does not change the result.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=.78\linewidth]{figs/ui-assessment-result.png}
+    \caption[Saved assessment in the physician's view]{Saved assessment of the synthetic two-drug example in the physician's view, with the navigation sidebar cropped. No approved rule exists for either medicine, so both require manual review. The expanded Meronem row lists its sources.}
+    \label{fig:ui-assessment-result}
+\end{figure}
+
+Figure~\ref{fig:ui-rule-review} shows how a pharmacist reviews a pending candidate rule.
+The card gives the medication context, the rule identifier and version, the renal metric, interval and action, and the dosing text.
+Below them, the quoted SmPC passage is shown with its section, physical page and source version, so the pharmacist can compare the rule with the original wording or download the full SmPC.
+The pharmacist can still edit the pending candidate.
+Approval additionally requires a confirmation that the full SmPC context, applicability, renal metric, conditions and boundaries have been reviewed; without it, the browser does not submit the approval.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=.78\linewidth]{figs/ui-rule-review.png}
+    \caption[Review of a pending candidate rule]{Review of a pending candidate rule in the pharmacist's view, with the navigation sidebar cropped. The quoted table comes from section 4.2 of the Meronem SmPC. Approval requires the confirmation above the buttons.}
+    \label{fig:ui-rule-review}
+\end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
