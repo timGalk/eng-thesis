@@ -595,17 +595,17 @@ GPT-5.4 mini, the application's default model, was called through the applicatio
 The eight open-weight models were called through Modal's hosted endpoints~\cite{miscModalModelAPIs}, with the schema given only in the prompt.
 All responses are published in the RenalSafe repository~\cite{miscRenalSafeRepo}.
 
-Each response was scored in three ways.
-Table~\ref{tab:extraction-scoring-examples} shows recorded findings and how each of them was scored.
+Each response was checked twice, and findings that passed were turned into rule drafts where possible.
+Table~\ref{tab:extraction-scoring-examples} shows six recorded findings and how each of them was treated.
 
 \begin{table}[htbp]
     \centering
-    \caption[Examples of scored findings]{Examples of recorded findings and how they were scored. Rows 1--3, 5 and 6 come from GPT-5.4 mini and row 4 from Kimi K3.1 Pro. Rows 4 and 5 show two ways in which models returned the same range, printed in descending order. v1 and v2: whether the finding passes each validator; a response is accepted only if all its findings pass. Draft: whether the finding contains the renal interval and the dose or dosing interval needed for a rule draft.}
+    \caption[Examples of scored findings]{Examples of recorded findings and how they were scored. Rows 1--3, 5 and 6 come from GPT-5.4 mini and row 4 from Kimi K3.1 Pro. Rows 4 and 5 show two ways in which models returned the same range, printed in descending order. Strict and relaxed: whether the finding passes each check; a response is accepted only if all its findings pass. Draft: whether the finding contains the renal interval and the dose or dosing interval needed for a rule draft.}
     \label{tab:extraction-scoring-examples}
     \small
     \begin{tabularx}{\linewidth}{@{}c>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.2cm}ccc@{}}
         \toprule
-        & Source wording in the SmPC & Returned band & v1 & v2 & Draft \\
+        & Source wording in the SmPC & Returned band & Strict & Relaxed & Draft \\
         \midrule
         1 & Meronem table: \emph{26-50 \ldots{} jedna dawka jednostkowa co 12 godzin} (one unit dose every 12 hours) & \mbox{26--50~ml/min} & yes & yes & yes \\
         2 & Biodacyna: \emph{klirensem kreatyniny} \(\geq\)\emph{50 ml/min \ldots{} 15 mg/kg mc./dobę} & \(\geq 50\)~ml/min & yes & yes & yes \\
@@ -617,50 +617,54 @@ Table~\ref{tab:extraction-scoring-examples} shows recorded findings and how each
     \end{tabularx}
 \end{table}
 
-The primary outcome, v1 acceptance, uses the application's own validator.
-Each extracted value must appear in the source block it cites, and an operator such as \(<\) is accepted only where the source prints it.
-A single failing finding rejects the whole response.
-For example, GPT-5.4 mini returned rows~2 and~3 in the same Biodacyna response, and the response was rejected because the source states the comparison in row~3 in words.
-The v1 validator also cannot accept a range printed in descending order.
-Returned in ascending order (row~4), the range no longer matches the printed text; returned as printed (row~5), its lower bound exceeds its upper bound.
+\textbf{Strict check.} This is the validator used by the application, and it gives the primary result.
+It accepts a response only if every extracted value appears in the source block that the model cites and every operator, such as \(<\), is printed there.
+One failing value rejects the whole response: rows~2 and~3 came from the same response, which was rejected because of row~3.
+A range printed in descending order can never pass. Returned in ascending order (row~4), it no longer matches the printed text; returned as printed (row~5), its lower bound exceeds its upper bound.
 
-v2 acceptance re-scores the same saved responses with an exploratory validator, written after these failures were examined.
-It also accepts worded comparisons (row~3) and descending ranges returned in ascending order (row~4), but still rejects reversed bounds (row~5).
-Every response accepted by v1 is therefore also accepted by v2.
+\textbf{Relaxed check.} This validator was written after these failures were examined and was applied to the same saved responses.
+It also accepts comparisons written in words (row~3) and descending ranges returned in ascending order (row~4).
+Every response that passes the strict check also passes the relaxed check.
 
-A banded draft is a pending rule formed from a finding in a v1-accepted response that contains both a renal interval and a dose or dosing interval, as in row~1.
-A finding without a dose (row~3) or without a renal interval (row~6) can still inform the reviewer, but it cannot become a draft.
-Drafts were formed offline, and a reviewer must still confirm the renal metric, the boundary inclusivity and the action before approving a rule.
+\textbf{Rule draft.} A finding from a response accepted by the strict check becomes a draft only if it contains both a renal interval and a dose or dosing interval (row~1).
+Findings without a dose (row~3) or without an interval (row~6) may still help a reviewer but cannot become drafts.
+A reviewer must still confirm the renal metric, the boundaries and the action before approving a draft.
 
 \subsection{Results and Interpretation}
 \label{ssec:extraction-results}
 
-Table~\ref{tab:extraction-model-comparison} shows how the choice of outcome affects the comparison.
-GPT-5.4 mini had the highest acceptance under the application validator, whereas Muse Spark Open produced a banded draft on the most requests.
-Across all models, v1 accepted 77 of 189 responses. Of these, 43 contained no renal interval and 27 yielded at least one banded draft.
-Of the 112 responses that were not accepted, 37 were truncated when reasoning consumed the output limit, all but one from the GLM models, and 18 were malformed, 13 of them from Inkling 2 Small.
-The document mattered more than the model: under v1, no model produced an accepted answer for Edicin, Biodacyna or Ceftazidime Kabi, and banded drafts came only from Meronem and Linezolid Eugia.
-An accepted statement about renal impairment can be useful to a reviewer even when it supplies no numeric interval.
+Table~\ref{tab:extraction-model-comparison} shows what happened to the 21 requests of each model.
+GPT-5.4 mini had the most responses accepted by the strict check, whereas Muse Spark Open produced rule drafts on the most requests.
+The low results of the GLM models and Inkling 2 Small come mainly from responses that never reached the check: the GLM models were often truncated when reasoning used up the output limit, and Inkling 2 Small often returned malformed output.
+Across all models, the strict check accepted 77 of 189 responses; 43 of these contained no renal interval, and 27 produced at least one rule draft.
+The document mattered more than the model: no model passed the strict check for Edicin, Biodacyna or Ceftazidime Kabi, and rule drafts came only from Meronem and Linezolid Eugia.
+An accepted statement about renal impairment can still be useful to a reviewer even when it supplies no numeric interval.
 
 \begin{table}[htbp]
     \centering
-    \caption[Extraction outcomes by model]{Extraction outcomes across 21 requests per model (7 SmPCs, 3 repeats each). v1 and v2: responses accepted by the application validator and by the exploratory validator. Draft (v1): requests with at least one banded rule draft from a v1-accepted response. The measures are defined in Section~\ref{ssec:extraction-methods}. Mean time includes all requests. \(^{*}\)Run with provider-enforced schema and a \(10{,}000\)-token limit; the other models used a \(32{,}768\)-token limit without schema enforcement.}
+    \caption[Extraction outcomes by model]{Outcomes of the 21 requests per model (7 SmPCs, 3 repeats each); percentages are of the 21 requests. Strict check: the validator used by the application; each request was accepted, rejected because at least one value was unsupported, malformed (not in the required format), or truncated (stopped at the output limit before answering). Relaxed check: responses accepted by the relaxed check. Rule drafts: requests that produced at least one rule draft. \(^{*}\)Run with a provider-enforced schema and a \(10{,}000\)-token limit; the other models used a \(32{,}768\)-token limit without schema enforcement.}
     \label{tab:extraction-model-comparison}
-    \begin{tabular}{@{}lrrrr@{}}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
         \toprule
-        Model & v1 & v2 & Draft (v1) & Mean time (s) \\
+        & \multicolumn{4}{c}{Strict check} & & \\
+        \cmidrule(lr){2-5}
+        Model & Accepted & Rejected & Malformed & Truncated & \makecell[r]{Relaxed\\check} & \makecell[r]{Rule\\drafts} \\
         \midrule
-        GPT-5.4 mini\(^{*}\)     & 12 & 14 & 4 &   6.9 \\
-        DeepSeek V4.1 Flash 1017 & 11 & 18 & 2 &  42.7 \\
-        Muse Spark Open         & 11 & 15 & 6 &   6.0 \\
-        Qwen3.8-Max             & 10 & 14 & 4 &  27.7 \\
-        Kimi K3.1 Pro           &  9 & 16 & 4 &  96.1 \\
-        GLM 5.3 Flash           &  9 & 11 & 2 & 193.3 \\
-        GLM 5.3 Flash NVFP4     &  8 & 11 & 2 & 175.6 \\
-        Inkling 2 Small         &  4 &  5 & 2 &  18.6 \\
-        GLM 5.3                 &  3 &  3 & 1 & 118.2 \\
+        GPT-5.4 mini\(^{*}\)     & 12 (57\%) &  9 &  0 &  0 & 14 (67\%) & 4 (19\%) \\
+        DeepSeek V4.1 Flash 1017 & 11 (52\%) & 10 &  0 &  0 & 18 (86\%) & 2 (10\%) \\
+        Muse Spark Open          & 11 (52\%) &  9 &  1 &  0 & 15 (71\%) & 6 (29\%) \\
+        Qwen3.8-Max              & 10 (48\%) &  8 &  3 &  0 & 14 (67\%) & 4 (19\%) \\
+        Kimi K3.1 Pro            &  9 (43\%) & 11 &  0 &  1 & 16 (76\%) & 4 (19\%) \\
+        GLM 5.3 Flash            &  9 (43\%) &  2 &  1 &  9 & 11 (52\%) & 2 (10\%) \\
+        GLM 5.3 Flash NVFP4      &  8 (38\%) &  4 &  0 &  9 & 11 (52\%) & 2 (10\%) \\
+        Inkling 2 Small          &  4 (19\%) &  4 & 13 &  0 &  5 (24\%) & 2 (10\%) \\
+        GLM 5.3                  &  3 (14\%) &  0 &  0 & 18 &  3 (14\%) & 1 (5\%) \\
+        \midrule
+        All models               & 77 (41\%) & 57 & 18 & 37 & 107 (57\%) & 27 (14\%) \\
         \bottomrule
-    \end{tabular}
+    \end{tabular*}
 \end{table}
 
 The one-response lead for GPT-5.4 mini can be traced to individual documents.
@@ -668,14 +672,42 @@ GPT-5.4 mini, DeepSeek and Muse each produced an accepted answer on the same fou
 DeepSeek missed one repeat on Meronem and Muse missed one on Digoxin WZF.
 GPT-5.4 mini completed all 21 requests without malformed or truncated output, at an estimated total token cost of USD~0.24.
 Its answers were not free of errors: it copied 22 descending ranges in printed order, cited the wrong evidence block for 25 phrases, and translated the interval unit in six values.
-The reversed ranges explain why v2 raised its acceptance only from 12 to 14.
+The reversed ranges explain why the relaxed check raised its acceptance only from 12 to 14.
 Its response time and consistent output format nevertheless support retaining it for the optional extraction step in this prototype.
 
-Changing the treatment of renal intervals increased acceptance from 77 to 107 on the same 189 responses.
-For example, v1 rejected all 27 responses for Biodacyna, whose source expresses a threshold in words. The exploratory validator accepted 12.
-For Edicin, which also prints its bands in words, acceptance rose from zero to nine.
-For Ceftazidime Kabi, which contains multiple dosing tables and descending ranges, acceptance rose from zero to one in 27.
-The change also altered the ranking. DeepSeek had the highest acceptance under v2, with 18 of 21 responses.
+The relaxed check accepted 107 of the 189 responses instead of 77.
+The strict check rejected all 27 responses for Biodacyna, whose source states a threshold in words; the relaxed check accepted 12.
+For Edicin, which also prints its bands in words, acceptance rose from zero to nine, and for Ceftazidime Kabi, with several dosing tables and descending ranges, from zero to one.
+The relaxed check also changed the ranking: DeepSeek had the most accepted responses, 18 of 21.
+
+Table~\ref{tab:extraction-costs} shows that time and cost depend mainly on how much a model reasons before answering.
+GLM 5.3 spent on average 31,422 of its 31,682 output tokens on reasoning, which explains its truncations, and cost USD~1.03 per accepted response.
+GPT-5.4 mini and Muse Spark Open answered in 6--7 seconds with fewer than 2,000 output tokens, at USD~0.02--0.03 per accepted response.
+The 189 requests cost USD~10.52 in total.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Extraction time and cost by model]{Time and cost of the 21 requests per model. Output tokens include reasoning tokens. Costs are estimated from the token usage reported by each provider and the list prices in Table~\ref{tab:extraction-models}. Cost per accepted response divides the total cost by the number of responses accepted by the strict check.}
+    \label{tab:extraction-costs}
+    \small
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+        \toprule
+        Model & \makecell[r]{Mean\\time (s)} & \makecell[r]{Mean output\\tokens} & \makecell[r]{Of which\\reasoning} & \makecell[r]{Total\\cost (USD)} & \makecell[r]{Cost per accepted\\response (USD)} \\
+        \midrule
+        GPT-5.4 mini             &   6.9 &  1,764 &    524 & 0.24 & 0.020 \\
+        DeepSeek V4.1 Flash 1017 &  42.7 & 10,409 &  8,268 & 0.25 & 0.023 \\
+        Muse Spark Open          &   6.0 &  1,924 &    679 & 0.28 & 0.025 \\
+        Qwen3.8-Max              &  27.7 &  8,169 &  6,011 & 1.25 & 0.125 \\
+        Kimi K3.1 Pro            &  96.1 & 18,571 & 14,209 & 4.16 & 0.462 \\
+        GLM 5.3 Flash            & 193.3 & 24,427 & 23,133 & 0.85 & 0.094 \\
+        GLM 5.3 Flash NVFP4      & 175.6 & 23,444 & 22,300 & 0.27 & 0.034 \\
+        Inkling 2 Small          &  18.6 &  4,390 &  1,040 & 0.15 & 0.038 \\
+        GLM 5.3                  & 118.2 & 31,682 & 31,422 & 3.08 & 1.025 \\
+        \midrule
+        All models               &       &        &        & 10.52 & 0.137 \\
+        \bottomrule
+    \end{tabular*}
+\end{table}
 
 \subsection{Limits of the Evidence}
 \label{ssec:extraction-limitations}
@@ -684,7 +716,7 @@ The three repeats show how consistently each configuration handled a given docum
 Hosted models may change over time, so the results describe the versions available when the experiment was run.
 The prompt was developed with GPT-5.4 mini, and its adapter enforced the output schema.
 Both factors limit attribution of the one-response lead to the model itself.
-The v2 results describe a change designed after observing failures and require confirmation on new documents.
+The relaxed check was designed after the failures were observed, so its results require confirmation on new documents.
 
 Meronem was the prompt-development document and the only product with automatic checks for expected content, including three adult renal bands, their dose intervals and dialysis statements.
 GPT-5.4 mini passed all seven checks on each repeat.
