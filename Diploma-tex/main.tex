@@ -554,6 +554,40 @@ Seven Polish SmPCs were selected from a corpus of 46 to cover different presenta
 The products were Meronem, Ceftazidime Kabi, Edicin, Biodacyna, Tramadol Krka, Linezolid Eugia and Digoxin WZF.
 The experiment used fixed copies of the PDFs and verified their extracted text against recorded SHA-256 hashes.
 
+The open-weight models were selected from the shared models in Modal's model library~\cite{miscModalLibrary}.
+Of the 13 models listed, five were excluded as duplicates of included models: a regional copy, a superseded version, a predecessor and two vision variants.
+Table~\ref{tab:extraction-models} lists the remaining eight with the specifications published on their library pages, together with GPT-5.4 mini, which OpenAI describes as a smaller model for high-volume workloads~\cite{miscOpenAIGPT54Mini}.
+The set was chosen so that groups of models differ mainly in one property:
+\begin{itemize}[nosep]
+    \item quantization: GLM 5.3 Flash and its NVFP4 checkpoint, which has the same architecture and parameter count at a third of the price;
+    \item size within one family: GLM 5.3 Flash and GLM 5.3;
+    \item low-cost models from different developers: GLM 5.3 Flash, DeepSeek V4.1 Flash 1017 and Inkling 2 Small;
+    \item the largest available models: Muse Spark Open, Qwen3.8-Max and Kimi K3.1 Pro.
+\end{itemize}
+Every model accepts at least 400,000 tokens of context, so each SmPC, at roughly 10,000--15,000 tokens, was sent in full.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Evaluated models]{Evaluated models with the specifications and list prices published by Modal~\cite{miscModalLibrary} and OpenAI~\cite{miscOpenAIGPT54Mini}. All eight open-weight models are mixture-of-experts models, so only part of their parameters is active for each token. OpenAI does not publish the size of GPT-5.4 mini.}
+    \label{tab:extraction-models}
+    \small
+    \begin{tabularx}{\linewidth}{@{}l l r >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        Model & \makecell[l]{Parameters,\\ total / active} & \makecell[r]{Price in / out\\ (USD per 1M)} & Comparison \\
+        \midrule
+        GLM 5.3 Flash            & 320B / 18B    & 0.45 / 1.50  & quantization, size, low cost \\
+        GLM 5.3 Flash NVFP4      & 320B / 18B    & 0.15 / 0.50  & quantization \\
+        GLM 5.3                  & 753B / 40B    & 1.40 / 4.40  & size \\
+        DeepSeek V4.1 Flash 1017 & 552B / 8--16B & 0.25 / 1.00  & low cost \\
+        Inkling 2 Small          & 594B / 17B    & 0.30 / 1.00  & low cost \\
+        Muse Spark Open          & 816B / 42B    & 1.25 / 4.25  & largest \\
+        Qwen3.8-Max              & 2.4T / 95B    & 2.00 / 6.00  & largest \\
+        Kimi K3.1 Pro            & 2.8T / 104B   & 2.00 / 10.00 & largest \\
+        GPT-5.4 mini             & not published & 0.75 / 4.50  & application default \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
 Each of nine models received the same numbered evidence blocks from SmPC sections 4.1--4.4 and 5.2, the product context, and the instruction to cite the block supporting each extracted value.
 Each model processed each document three times, yielding 189 requests.
 All outcomes were retained, including malformed and truncated responses.
