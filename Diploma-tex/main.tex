@@ -438,8 +438,30 @@ A database exclusion constraint uses \texttt{btree\_gist} to combine equality on
 \section{Backend Implementation}
 \label{sec:backend-implementation}
 
-The Go backend separates HTTP request handling, database operations, and assessment logic into the \texttt{httpapi}, \texttt{store}, and \texttt{decision} packages.
-The patient assessment described in Section~\ref{sec:recommendation-workflow} illustrates how the three packages interact.
+The Go backend is a single program whose packages form three layers, shown in Figure~\ref{fig:backend-packages}.
+An arrow from one package to another means that the first imports the second, so every dependency points towards the core.
+The core packages contain the clinical logic and have no access to external systems: \texttt{renal} computes the renal estimates, \texttt{rules} holds a validated snapshot of the approved rules, and \texttt{decision.Assess} receives a request and a snapshot and returns an assessment.
+Each adapter connects the program to one external system: \texttt{httpapi} to the browser, \texttt{store} to PostgreSQL, \texttt{extraction} to a language-model provider, and \texttt{evidence} to the PDF tools.
+Because the core imports no adapter, the deterministic engine can be tested without a server or database, and the offline tool \texttt{cmd/renalsafe} reuses it unchanged.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figs/backend-packages.pdf}
+    \caption[Go package structure of the backend]{Go package structure of the backend. An arrow from A to B means that package A imports package B. Only the main imports are shown; the shared types in \texttt{domain}, used by all packages, and the authentication package are omitted.}
+    \label{fig:backend-packages}
+\end{figure}
+
+The entry point \texttt{cmd/renalsafe-server} reads the configuration, creates the adapters, and passes them to the HTTP server.
+External services are reached through small Go interfaces.
+For example, \texttt{extraction.Provider} requires only the methods \texttt{Model} and \texttt{Extract}, and has implementations for the OpenAI and NVIDIA APIs, selected by an environment variable.
+A different provider therefore requires a configuration change rather than a code change, and a test can supply its own implementation, as the experiment in Section~\ref{sec:extraction-evaluation} did.
+The entry point also starts a background worker that runs extraction jobs, so slow model calls never block an HTTP request.
+
+Two safeguards are implemented once for the whole API.
+Each API route is registered through one wrapper that authenticates the caller and checks the role before the handler runs.
+Each write passes through one store function that opens a transaction, takes a lock so that writes run one at a time, checks again that the caller's session and role are still valid, and reports a violated database constraint as a conflict.
+
+The patient assessment described in Section~\ref{sec:recommendation-workflow} illustrates how \texttt{httpapi}, \texttt{store} and \texttt{decision} interact.
 A physician submits the identifier of a stored creatinine observation together with the current patient parameters and medication list.
 The HTTP handler checks the caller's role and decodes the JSON body into a typed request.
 The decoder rejects unknown fields and repeated keys, so a request containing two different creatinine values under the same key is rejected before it reaches the calculator.
@@ -448,7 +470,7 @@ The handler passes the authenticated caller, patient identifier, and request to 
 For a new assessment, this method checks access to the case and retrieves the selected observation only if it belongs to the patient and has not been superseded.
 It copies the creatinine value, unit, sample time, standardization status, and any uncertainty bounds from that record into the assessment input.
 The store then loads a versioned knowledge snapshot and passes it with the completed request to \texttt{decision.Assess}.
-The decision function operates on these two inputs in memory, which also allows the same function to run in unit tests without an HTTP server or database.
+The decision function operates on these two inputs in memory.
 
 One PostgreSQL transaction saves the assessment, its knowledge snapshot, the link to the observation, and the corresponding audit events.
 The handler returns HTTP~201 with the saved record's location after the transaction commits.
