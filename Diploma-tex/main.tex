@@ -552,6 +552,41 @@ Counting page breaks before that occurrence gives the physical page on which the
 
 \section{User Interface}\label{sec:user-interface}
 
+The browser interface is a single-page React application served by the Go service.
+After sign-in, the navigation lists only the pages of the user's role.
+A physician sees New assessment, Patients and Saved results; a pharmacist sees Rule review, Source evidence, Rule extraction and Documents; an administrator additionally manages staff accounts, the audit history and the system status.
+Hiding a page only simplifies the interface, because the server authorizes every API request again, as described in Section~\ref{sec:backend-implementation}.
+
+The physician enters an assessment in one form that follows the workflow in Section~\ref{sec:recommendation-workflow}.
+It contains the patient inputs, the clinical scope confirmations required by the calculator, and one or more medicines, each chosen as an exact combination of product, form, route and indication.
+The inputs are kept only in the open browser tab.
+If the physician tries to leave the form with unsaved changes, a dialog offers to keep editing or to discard the changes.
+
+Figure~\ref{fig:ui-assessment-result} shows the saved assessment of the synthetic two-drug example.
+The top card states the overall outcome and its reason, followed by the two renal estimates.
+No approved rule exists for either medicine, so both require manual review and no dose is shown.
+Each medicine expands to show its own result and its sources: the stored SmPC PDF, a link to the official source, and the text of section 4.2 on the same page.
+An optional AI source review sends public label excerpts to the configured provider and lists possible conflicts for the clinician to check; it does not change the result.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=.85\linewidth,height=.68\textheight,keepaspectratio]{figs/ui-assessment-result.png}
+    \caption[Saved assessment in the physician's view]{Saved assessment of the synthetic two-drug example in the physician's view, cropped to the outcome card and the list of medicines; the optional AI source review panel between them is hidden. No approved rule exists for either medicine, so both require manual review. The expanded Meronem row lists its sources.}
+    \label{fig:ui-assessment-result}
+\end{figure}
+
+Figure~\ref{fig:ui-rule-review} shows how a pharmacist reviews a pending candidate rule.
+The card gives the medication context, the rule identifier and version, the renal metric, interval and action, and the dosing text.
+Below them, the quoted SmPC passage is shown with its section, physical page and source version, so the pharmacist can compare the rule with the original wording or download the full SmPC.
+The pharmacist can still edit the pending candidate.
+Approval additionally requires a confirmation that the full SmPC context, applicability, renal metric, conditions and boundaries have been reviewed; without it, the browser does not submit the approval.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=.85\linewidth,height=.68\textheight,keepaspectratio]{figs/ui-rule-review.png}
+    \caption[Review of a pending candidate rule]{A pending candidate rule as displayed to a pharmacist on the rule review page. The quoted table comes from section 4.2 of the Meronem SmPC. Approval requires the confirmation above the buttons.}
+    \label{fig:ui-rule-review}
+\end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
