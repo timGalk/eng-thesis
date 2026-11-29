@@ -71,8 +71,12 @@ These documents are official and reliable, but they are not convenient for autom
 They are usually available as PDF files, and relevant information may be spread across different sections, such as dosage, contraindications, warnings, and pharmacokinetics. 
 This makes renal dose checking repetitive and time-consuming, especially when a patient receives several drugs at the same time.
 
-This project was motivated by the idea that official drug information can be organized into a structured knowledge base and used by a software system to support renal dose adjustment. 
-The goal is not to replace clinical judgement, but to make the lookup process more transparent, consistent, and easier to review.
+The idea for RenalSafe was developed together with Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor of this thesis, in the partnership described in Section~\ref{sec:selected-drug-groups}.
+It grew out of practical difficulties physicians face in their everyday work when checking renal dosing information for individual medicines.
+Dr~Góral helped shape the project around this recurring task, with the aim of reducing the effort needed to find and review the relevant guidance.
+
+RenalSafe addresses this problem by organizing official drug information into a structured knowledge base that supports renal dose checking and keeps each recommendation traceable to its source.
+The intended benefit is to make the lookup process more transparent, consistent, and easier for a clinician to review.
 
 \section{Goal of the Thesis}\label{sec:goal-thesis}
 
@@ -272,9 +276,102 @@ If the system cannot identify a single applicable rule, it displays \emph{manual
 This chapter specifies the requirements of the prototype and describes the drugs and source documents used to prepare its rules.
 
 \section{Functional Requirements}\label{sec:functional-requirements}
+
+The requirements follow the thesis aim of supporting a physician who checks a patient's medication list against renal dosing guidance from selected Polish SmPCs.
+They cover the assessment workflow and the preparation of the knowledge needed to produce a source-supported result.
+The prototype must provide the following functions.
+
+\begin{enumerate}
+    \item Accept a synthetic patient case, a dated serum creatinine observation with an explicit unit, and the patient parameters needed for renal function estimation.
+    For each medicine, the user must specify the product, pharmaceutical form, route of administration and indication.
+    \item Calculate Cockcroft--Gault creatinine clearance and the 2021 CKD-EPI creatinine estimate of eGFR when the required inputs and scope conditions are satisfied.
+    The result must identify the equation, value and unit, and explain why an estimate is unavailable.
+    The equations and their inputs are described in Section~\ref{sec:renal-function-calculator}.
+    \item Represent renal dosing guidance as rules tied to a specific medication context, renal metric and interval.
+    A rule must retain its action, any dosing instructions and conditions, and the source passage supporting it.
+    \item Evaluate each medicine against approved rules and return the applicable action with a short explanation and source reference.
+    If the available information does not establish a unique applicable rule, return a reason for manual review.
+    When a proposed dose and interval are supplied, check them only against explicit limits stored in the matched rule.
+    \item Allow a reviewer to import an SmPC, inspect its text alongside the original PDF, and prepare or edit a candidate rule without changing the program code.
+    A pharmacist must be able to approve or reject the candidate after inspecting its source and applicability.
+    Candidate preparation and approval must be distinct operations.
+    \item Present these functions through a web interface with separate physician and pharmacist workflows.
+    The physician must be able to inspect renal estimates, per-medicine results and source evidence, while the pharmacist must be able to review the proposed rule and its supporting passage together.
+    \item Save assessments with their inputs, results and the knowledge version used, and record changes to source documents and rules.
+    A saved result must remain traceable to the measurement and rule versions that produced it.
+\end{enumerate}
+
+The engineering scope is limited to a selected set of products and the renal intervals stated in their source documents.
+Established renal equations are used, and the project develops the surrounding software and knowledge representation.
+Optional model-assisted extraction supports candidate preparation, as described in Section~\ref{ssec:model-assisted-preparation}.
+Every candidate follows the same review requirements regardless of how it was prepared.
+
 \section{Non-Functional Requirements}\label{sec:non-functional-requirements}
+
+The assessment must be deterministic and reproducible.
+The same patient inputs, assessment time, calculator policy and knowledge snapshot must produce the same result.
+Missing inputs, unsupported estimation conditions, gaps in rule coverage and ambiguous matches must produce an explicit reason for manual review.
+A displayed recommendation must identify the renal metric and the source supporting the selected action.
+
+Source traceability must survive changes to the knowledge base.
+The system must retain the imported PDF, extracted text, source URL and version information, together with the section, page and quotation used by each rule.
+Earlier assessments must remain available with their original evidence after a document or rule is superseded.
+Changes that affect an assessment or review decision must be saved consistently so that a partial operation cannot leave the result without its supporting records.
+
+The prototype uses synthetic patient data and runs independently of hospital information and e-prescription systems.
+Access to patient cases, rule review and account management must be controlled by authenticated user roles and checked by the server.
+The evaluation uses fictional patient records, and external model requests for candidate extraction are limited to public product information.
+The thesis demonstrates an academic prototype.
+Clinical deployment, regulatory assessment and the processing of real patient records require separate work.
+
+The interface must make the outcome, reason for manual review and source evidence easy to locate.
+Inputs must display their units, and estimates and dosing results must be presented so that users can distinguish them.
+Entering a case, locating the reason for a result and opening the cited passage provide concrete tasks for a basic usability assessment with synthetic data.
+
+The implementation must separate calculation, rule evaluation, document processing and persistence so that each can be inspected and tested independently.
+The local deployment and its dependencies must be documented, including the licences of reused components.
+Verification must cover numerical reference values, interval boundaries, missing inputs, rule review states and source traceability.
+Chapter~\ref{ch:testing} reports the software checks and their limitations.
 \section{Selected Drug Groups}\label{sec:selected-drug-groups}
+
+The initial list of medicines was developed as part of a partnership with Wojewódzki Szpital Specjalistyczny we Wrocławiu, in consultation with Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor of this thesis.
+The list covered antibiotics, sedatives and antipsychotics, neuromuscular blocking and reversal agents, opioids and other analgesics, gastrointestinal medicines and antiemetics, and cardiovascular and endocrine medicines.
+It provided the starting point for selecting the products used in the prototype.
+Dr~Góral also advised distinguishing oral and intravenous formulations when looking up renal dosing guidance in a product's SmPC.
+
+The synthetic patient cases in Section~\ref{sec:synthetic-patient-cases} used seven medicines from this list.
+Four were antibiotics (meropenem, ceftazidime, ceftriaxone and aztreonam).
+The other three were metoclopramide, sugammadex and paracetamol.
+Each case identified the specific product and route, for example intravenous meropenem (Meronem) or inhaled aztreonam (Cayston).
+
 \section{Source Documents and Manual Rule Preparation}\label{sec:source-documents}
+
+The source collection starts from the medicine list described in Section~\ref{sec:selected-drug-groups}.
+For each selected medicine, a specific product, strength, pharmaceutical form and route are identified before its SmPC is collected.
+Polish-language documents are obtained from the Register of Medicinal Products, introduced in Section~\ref{sec:healthcare-data-platforms}, or from the European Medicines Agency.
+The original PDF, source URL, retrieval time and separate checksums of the PDF and extracted text are retained.
+The retrieval date identifies when a copy was obtained and must be distinguished from a revision date stated in the document.
+
+Manual preparation begins by checking the product identity and the scope of the document.
+A PDF may cover several strengths or formulations, so the reviewer must identify which pages apply to the selected context.
+The reviewer then inspects section~4.2 for dosing instructions and checks related information in sections~4.1, 4.3--4.5 and 5.2 for indications, contraindications, warnings, interactions and pharmacokinetic context~\cite{miscEuropeanCommissionSmPCGuideline}.
+The extracted text helps locate passages, while the original PDF is used to inspect table headings, row alignment and footnotes.
+
+For each candidate rule, the reviewer records the medication context, renal metric and unit, lower and upper interval bounds, whether each bound is included, and the stated action.
+Any dosing text and qualifying conditions must be retained with an exact quotation and its document, section and physical page reference.
+Separate rules can represent separate rows of a renal dosing table.
+A missing interval, an unclear boundary or a condition that the representation cannot express requires further review before an applicable rule can be established.
+Unresolved wording must remain subject to manual review.
+
+The candidate is saved as pending.
+A pharmacist reviews the complete context, checks that the structured interval and action follow from the source, and records approval or rejection for the inspected version.
+The review workflow and its protection against changes during review are described in Section~\ref{sec:knowledge-base-design}.
+Clinician consultation supports product selection and interpretation of the clinical context.
+Enabling a rule in the application additionally requires the recorded pharmacist approval.
+
+The pending Pradaxa candidate illustrates manual preparation from an EMA document in English.
+The seven-product cases in Section~\ref{sec:synthetic-patient-cases} have no approved dosing rules.
+Successful matches are tested with fictional rules in Section~\ref{sec:rule-matching-evaluation}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -596,9 +693,133 @@ Software tests and synthetic patient cases exercise the medication assessment wo
 A separate experiment uses public Polish SmPCs to evaluate the optional extraction step during rule preparation.
 
 \section{Testing Strategy}\label{sec:testing-strategy}
+
+The evaluation followed a medication assessment from the calculation of renal function through rule selection to the action or reason for manual review returned for each medicine.
+The tests exercised the same Go functions that the server calls for a medication assessment.\footnote{The project repository contains the \href{https://github.com/timGalk/renalsafe/tree/c5fefba/core/internal}{test code} and the \href{https://github.com/timGalk/renalsafe/blob/c5fefba/data/user-cases.json}{synthetic patient cases}.}
+For Cockcroft--Gault, the calculator tests used hand-calculated reference values.
+For CKD-EPI, six reference values were calculated separately using 60-digit decimal arithmetic, with creatinine values below, at, and above the breakpoint for each sex.
+All six estimates agreed with their references within an absolute tolerance of \(10^{-9}\) in the reported units.
+Entering the same creatinine concentration as \(1\,\mathrm{mg/dL}\) or \(88.4\,\mu\mathrm{mol/L}\) also produced identical calculator output.
+
+Two sets of cases tested different decisions.
+The first paired fictional patients with official product documents and left the knowledge base without approved rules.
+The second used a fictional product with two rules marked as approved so that the expected action was known on either side of a threshold.
+The renal calculator, rule validation, and decision engine test suites all passed.
+These tests establish software behaviour for specified inputs. Clinical accuracy would require independently reviewed dosing decisions.
+
 \section{Synthetic Patient Cases}\label{sec:synthetic-patient-cases}
+
+The 39 requests covered seven products.
+Four were antibiotics (Meronem, Ceftazidime Kabi, Tartriakson, and Cayston), and the other three were Metoclopramide hameln, Sugammadex Reddy, and Paracetamol MEDICINAE.
+The tests verified the stored PDF and text hashes and checked the product context quotations against the source text.
+Each product had a baseline case with an expected creatinine clearance (CrCl) of \(25\,\mathrm{mL/min}\).
+Nine additional Meronem cases varied the creatinine input to produce CrCl values close to or at selected boundaries, including \(9.99\), \(10\), and \(10.01\,\mathrm{mL/min}\).
+Other cases changed the available measurements, the patient's eligibility for estimation, or the medication list.
+
+All 39 requests produced the expected warnings and returned the expected renal function metrics.
+The calculator returned both CrCl and indexed eGFR in 22 requests.
+It returned indexed eGFR alone when weight, height, or confirmation of actual body weight was missing, accounting for three cases.
+In the remaining 14 cases it withheld both estimates, for reasons including suspected acute kidney injury, a stale measurement, and invalid creatinine bounds.
+
+One request contained two medicines and another contained three, giving 42 medication results across the 39 requests.
+The engine returned them in the submitted order.
+It reported that no approved rule was available in 41 results. In the remaining case, the request omitted the indication and the engine reported an incomplete medication context.
+All 42 required manual review and contained no dosing action.
+Thus, even when the calculator returned both estimates, the source document alone could not trigger a recommendation.
+
 \section{Evaluation of Rule Matching}\label{sec:rule-matching-evaluation}
+
+The two fictional rules used Cockcroft--Gault CrCl and met at \(30\,\mathrm{mL/min}\).
+The lower interval, \([0,30)\), specified \emph{avoid}. The upper interval, \([30,\infty)\), specified \emph{no change}.
+The boundary test used the creatinine value giving exactly \(30\,\mathrm{mL/min}\) and the next representable floating-point value on either side of that input.
+The engine returned \emph{avoid} just below the clearance threshold and \emph{no change} at and just above it.
+This distinguishes matching on the unrounded estimate from matching on the value displayed to the user.
+
+Changing only the product, form, route, or indication prevented a match.
+Marking the rules as pending, rejected, or superseded also led to manual review, as did an approval dated after the assessment.
+In a separate test with the stored Pradaxa candidate, its pending status prevented the engine from applying it even when the requested medication context matched.
+Repeating an assessment 100 times with the same request and knowledge snapshot produced the same result digest on every repetition.
+
+The prescription check was tested separately from selection of the rule.
+One fictional rule specified a maximum single dose of 10~mg and a minimum interval of 24~hours.
+The engine classified 10~mg every 24~hours as within the rule limits and 11~mg every 12~hours as outside them.
+A prescription expressed in grams required manual review because its dose unit differed from the unit stored in the rule.
+
 \section{Example Recommendations}\label{sec:example-recommendations}
+
+This example shows why adding measurement bounds can change a medication result even when the calculated point estimate stays the same.
+It uses the fictional product and two test rules from Section~\ref{sec:rule-matching-evaluation}.
+The rules were constructed to test the software's handling of a threshold.
+They specify the following actions for that fictional product.
+
+\begin{itemize}
+    \item For CrCl below \(30\,\mathrm{mL/min}\), the action is \emph{avoid}.
+    This rule covers \([0,30)\), so it excludes the value \(30\).
+    \item For CrCl at or above \(30\,\mathrm{mL/min}\), the action is \emph{no change}.
+    This rule covers \([30,\infty)\), so it includes the value \(30\).
+\end{itemize}
+
+The synthetic patient was a 70-year-old man weighing 72~kg, with stable renal function and a serum creatinine concentration of \(7/3\,\mathrm{mg/dL}\), approximately \(2.333\,\mathrm{mg/dL}\).
+The fraction was chosen so that the Cockcroft--Gault estimate falls exactly on the test boundary.
+For this male patient, the correction factor \(c\) in Equation~\eqref{eq:cockcroft-gault} is \(1\), giving
+\[
+    \mathrm{CrCl}
+    = \frac{(140-70)\cdot 72}{72\cdot(7/3)}
+    = \frac{70}{7/3}
+    = 30\,\mathrm{mL/min}.
+\]
+Both assessments used the same patient, creatinine value, medication context and rules.
+Only the second request supplied lower and upper bounds for the creatinine measurement.
+Table~\ref{tab:synthetic-assessment-pair} compares the inputs used for matching and the resulting actions.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Matched rule and manual review in a synthetic case]{Two assessments of the same fictional product and patient. The point estimate is \(30\,\mathrm{mL/min}\) in both. Supplying creatinine bounds makes the derived CrCl interval cross the boundary between the two test rules.}
+    \label{tab:synthetic-assessment-pair}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.31\linewidth}*{2}{>{\raggedright\arraybackslash}X}@{}}
+        \toprule
+        & Point estimate only & With measurement bounds \\
+        \midrule
+        Creatinine value (mg/dL) & \(7/3\) & \(7/3\) \\
+        Creatinine bounds (mg/dL) & Unspecified & \(2.0\)--\(3.0\) \\
+        CrCl estimate (mL/min) & \(30\) & \(30\) \\
+        CrCl values used for matching (mL/min) & \(30\) & \(23.33\)--\(35.00\) \\
+        Medication result & Rule matched & Manual review required \\
+        Dosing action & No change & None \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{First assessment, using the point estimate.}
+The request contained the measured creatinine value without measurement bounds.
+The engine therefore matched the single calculated CrCl value of \(30\,\mathrm{mL/min}\).
+This value belongs to the upper rule because its lower bound is inclusive.
+The result was \emph{rule matched}, with the action \emph{no change} defined by that fictional rule.
+Unspecified bounds mean that the request supplies no measurement uncertainty interval.
+They do not establish that the measurement is exact.
+
+\paragraph{Second assessment, including measurement bounds.}
+The request kept the same measured value but also supplied a creatinine interval of \(2.0\)--\(3.0\,\mathrm{mg/dL}\).
+These bounds were chosen as test inputs to exercise the engine's interval check.
+They contain the measured value of \(7/3\,\mathrm{mg/dL}\).
+For this patient, the Cockcroft--Gault expression simplifies numerically to \(70/\mathrm{SCr}\) when serum creatinine is entered in \(\mathrm{mg/dL}\).
+A larger denominator gives a smaller clearance estimate, so the upper creatinine bound produces the lower CrCl bound, while the lower creatinine bound produces the upper CrCl bound.
+The resulting bounds are
+\[
+    \mathrm{CrCl}_{\mathrm{min}} = \frac{70}{3} \approx 23.33\,\mathrm{mL/min},
+    \qquad
+    \mathrm{CrCl}_{\mathrm{max}} = \frac{70}{2} = 35.00\,\mathrm{mL/min}.
+\]
+The engine must now check whether the entire derived interval fits within one rule.
+Its lower end falls in the \emph{avoid} interval, while its upper end falls in the \emph{no change} interval.
+Consequently, the same rule cannot cover all values between the supplied bounds.
+The engine returned \emph{manual review required} with the reason that the uncertainty interval crossed a rule boundary, and supplied no dosing action.
+The point estimate remained \(30\,\mathrm{mL/min}\), but it was insufficient to select one rule for the complete interval.
+
+The saved output also records the evidence used for the decision.
+In the first assessment, it identifies the upper rule as \texttt{high}, version \texttt{fixture-1}, and cites page~1 of the fictional source, version \texttt{fixture-v1}.
+Here, \emph{fixture} denotes software test data.
+These identifiers demonstrate the link from a result to the rule and source used in the test.
 
 \section{Evaluation of Model-Assisted Rule Extraction}
 \label{sec:extraction-evaluation}
@@ -647,10 +868,10 @@ Every model accepts at least 400,000 tokens of context, so each SmPC, at roughly
 
 Each of nine models received the same numbered evidence blocks from SmPC sections 4.1--4.4 and 5.2, the product context, and the instruction to cite the block supporting each extracted value.
 Each model processed each document three times, yielding 189 requests.
-All outcomes were retained, including malformed and truncated responses.
+All outcomes were retained, including malformed and truncated responses.\footnote{The project repository contains the \href{https://github.com/timGalk/renalsafe/tree/c5fefba/experiments/modal-comparison/results}{archived responses} and the \href{https://github.com/timGalk/renalsafe/blob/c5fefba/experiments/modal-comparison/report/runs.csv}{results for each request}.}
 GPT-5.4 mini, the application's default model, was called through the application's own adapter, where the provider enforces the response schema.
 The eight open-weight models were called through Modal's hosted endpoints~\cite{miscModalModelAPIs}, with the schema given only in the prompt.
-All responses are published in the RenalSafe repository~\cite{miscRenalSafeRepo}.
+GPT-5.4 mini used an output limit of \(10{,}000\) tokens, while the other models used \(32{,}768\) tokens.
 
 Each response was checked twice, and findings that passed were turned into rule drafts where possible.
 Table~\ref{tab:extraction-scoring-examples} shows six recorded findings and how each of them was treated.
@@ -691,37 +912,53 @@ A reviewer must still confirm the renal metric, the boundaries and the action be
 \label{ssec:extraction-results}
 
 Table~\ref{tab:extraction-model-comparison} shows what happened to the 21 requests of each model.
+The first four outcome columns partition the requests under the strict check.
+A format error means that the response did not follow the required format, and a cut-off response reached the output limit before completing its answer.
+The last two columns show responses accepted by the relaxed check and requests yielding at least one rule draft.
 GPT-5.4 mini had the most responses accepted by the strict check, whereas Muse Spark Open produced rule drafts on the most requests.
 The low results of the GLM models and Inkling 2 Small come mainly from responses that never reached the check: the GLM models were often truncated when reasoning used up the output limit, and Inkling 2 Small often returned malformed output.
 Across all models, the strict check accepted 77 of 189 responses; 43 of these contained no renal interval, and 27 produced at least one rule draft.
 The document mattered more than the model: no model passed the strict check for Edicin, Biodacyna or Ceftazidime Kabi, and rule drafts came only from Meronem and Linezolid Eugia.
 An accepted statement about renal impairment can still be useful to a reviewer even when it supplies no numeric interval.
 
-\begin{table}[htbp]
+\begin{table}[!htb]
     \centering
-    \caption[Extraction outcomes by model]{Outcomes of the 21 requests per model (7 SmPCs, 3 repeats each); percentages are of the 21 requests. Strict check: the validator used by the application; each request was accepted, rejected because at least one value was unsupported, malformed (not in the required format), or truncated (stopped at the output limit before answering). Relaxed check: responses accepted by the relaxed check. Rule drafts: requests that produced at least one rule draft. \(^{*}\)Run with a provider-enforced schema and a \(10{,}000\)-token limit; the other models used a \(32{,}768\)-token limit without schema enforcement.}
+    \caption[Extraction outcomes by model]{Extraction outcomes for 21 requests per model. Percentages use 21 requests for each model and 189 for the total.}
     \label{tab:extraction-model-comparison}
     \small
-    \setlength{\tabcolsep}{4pt}
-    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+    \renewcommand{\arraystretch}{1.15}
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrrrrrr@{}}
         \toprule
         & \multicolumn{4}{c}{Strict check} & & \\
+        \addlinespace[2pt]
         \cmidrule(lr){2-5}
-        Model & Accepted & Rejected & Malformed & Truncated & \makecell[r]{Relaxed\\check} & \makecell[r]{Rule\\drafts} \\
+        Model & Accepted & Rejected & \makecell[r]{Format\\error} & Cut off & \makecell[r]{Relaxed\\check} & \makecell[r]{Rule\\drafts} \\
+        \addlinespace[2pt]
         \midrule
-        GPT-5.4 mini\(^{*}\)     & 12 (57\%) &  9 &  0 &  0 & 14 (67\%) & 4 (19\%) \\
+        GPT-5.4 mini     & 12 (57\%) &  9 &  0 &  0 & 14 (67\%) & 4 (19\%) \\
+        \addlinespace[2pt]
         DeepSeek V4.1 Flash 1017 & 11 (52\%) & 10 &  0 &  0 & 18 (86\%) & 2 (10\%) \\
+        \addlinespace[2pt]
         Muse Spark Open          & 11 (52\%) &  9 &  1 &  0 & 15 (71\%) & 6 (29\%) \\
+        \addlinespace[2pt]
         Qwen3.8-Max              & 10 (48\%) &  8 &  3 &  0 & 14 (67\%) & 4 (19\%) \\
+        \addlinespace[2pt]
         Kimi K3.1 Pro            &  9 (43\%) & 11 &  0 &  1 & 16 (76\%) & 4 (19\%) \\
+        \addlinespace[2pt]
         GLM 5.3 Flash            &  9 (43\%) &  2 &  1 &  9 & 11 (52\%) & 2 (10\%) \\
+        \addlinespace[2pt]
         GLM 5.3 Flash NVFP4      &  8 (38\%) &  4 &  0 &  9 & 11 (52\%) & 2 (10\%) \\
+        \addlinespace[2pt]
         Inkling 2 Small          &  4 (19\%) &  4 & 13 &  0 &  5 (24\%) & 2 (10\%) \\
+        \addlinespace[2pt]
         GLM 5.3                  &  3 (14\%) &  0 &  0 & 18 &  3 (14\%) & 1 (5\%) \\
+        \addlinespace[2pt]
         \midrule
         All models               & 77 (41\%) & 57 & 18 & 37 & 107 (57\%) & 27 (14\%) \\
+        \addlinespace[2pt]
         \bottomrule
-    \end{tabular*}
+    \end{tabularx}
 \end{table}
 
 The one-response lead for GPT-5.4 mini can be traced to individual documents.
@@ -747,9 +984,10 @@ The 189 requests cost USD~10.52 in total.
     \caption[Extraction time and cost by model]{Time and cost of the 21 requests per model. Output tokens include reasoning tokens. Costs are estimated from the token usage reported by each provider and the list prices in Table~\ref{tab:extraction-models}. Cost per accepted response divides the total cost by the number of responses accepted by the strict check.}
     \label{tab:extraction-costs}
     \small
-    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrrrrr@{}}
         \toprule
-        Model & \makecell[r]{Mean\\time (s)} & \makecell[r]{Mean output\\tokens} & \makecell[r]{Of which\\reasoning} & \makecell[r]{Total\\cost (USD)} & \makecell[r]{Cost per accepted\\response (USD)} \\
+        Model & \makecell[r]{Mean\\time (s)} & \makecell[r]{Mean output\\tokens} & \makecell[r]{Of which\\reasoning} & \makecell[r]{Total\\cost (USD)} & \makecell[r]{Cost per accepted\\response\\(USD)} \\
         \midrule
         GPT-5.4 mini             &   6.9 &  1,764 &    524 & 0.24 & 0.020 \\
         DeepSeek V4.1 Flash 1017 &  42.7 & 10,409 &  8,268 & 0.25 & 0.023 \\
@@ -763,7 +1001,7 @@ The 189 requests cost USD~10.52 in total.
         \midrule
         All models               &       &        &        & 10.52 & 0.137 \\
         \bottomrule
-    \end{tabular*}
+    \end{tabularx}
 \end{table}
 
 \subsection{Limits of the Evidence}
@@ -780,6 +1018,52 @@ GPT-5.4 mini passed all seven checks on each repeat.
 Independent regimen annotations were unavailable at the time of analysis.
 Consequently, the study establishes observed acceptance and draft yield, while the proportion of clinically correct or omitted regimens remains unknown.
 
+\section{Clinician Review of the Prototype}
+\label{sec:clinician-review}
+
+\subsection{Review Method}
+\label{ssec:clinician-review-method}
+
+\begin{itemize}
+    \item Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor, used the prototype and provided qualitative written feedback.
+    \item The review covered the clarity of the interface, the assessment workflow and practical usefulness in clinical work.
+    \item The reviewed version preceded the model-comparison experiment described in Section~\ref{sec:extraction-evaluation}.
+\end{itemize}
+
+\subsection{Main Observations}
+\label{ssec:clinician-review-findings}
+
+The reviewer found the interface understandable after an initial period of familiarisation and considered the overall workflow reasonable.
+He questioned whether patient biometrics should be entered or corrected before the creatinine observation is selected.
+This identifies the order of data entry as a point to examine in a further usability assessment.
+
+He also questioned whether a physician needs to enter a proposed dose or primarily needs the applicable renal dosing rule.
+The current workflow in Section~\ref{sec:recommendation-workflow} allows the physician to request a rule using the patient and medication context, with a proposed dose and interval entered only for an additional prescription check.
+This distinction addresses the two tasks raised in the feedback.
+The reviewer also responded positively to the use of a deterministic assessment with source citations.
+
+His main concerns involved the work required to use and maintain the application in practice.
+Manual patient entry, combined with the absence of hospital information system integration, would add tasks for clinical staff.
+He questioned how pharmacist time for rule preparation and review would be funded and whether repeating that work independently in each institution would be practical.
+He proposed maintaining rules centrally and automating the acquisition of publicly available SmPC documents.
+
+The reviewer further observed that incomplete rule coverage could discourage continued use.
+A physician who repeatedly receives a result indicating that no approved rule is available may return to an existing handbook or another information source.
+This feedback connects the usefulness of the assessment interface to the availability of reviewed knowledge for the medicines being checked.
+
+\subsection{Interpretation and Limits}
+\label{ssec:clinician-review-interpretation}
+
+The review provides an initial expert assessment of workflow clarity and identifies practical barriers to adoption.
+It suggests that subsequent evaluation should examine both the effort needed to complete an assessment and the effort needed to maintain useful rule coverage.
+The usability observations concern the earlier prototype and should be read in that context.
+The later model-comparison results are evaluated separately in Section~\ref{sec:extraction-evaluation}.
+
+The standalone deployment and use of synthetic patient records follow the engineering scope described in Sections~\ref{sec:functional-requirements} and~\ref{sec:non-functional-requirements}.
+The review highlights the practical consequences of those choices and motivates the development directions in Section~\ref{sec:future-work}.
+A broader usability study would require additional clinicians and defined tasks, such as completing an assessment, explaining a manual-review result and locating its source evidence.
+The present feedback supports discussion of perceived usability and usefulness, while clinical correctness remains subject to the evaluation limitations stated in this chapter.
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \chapter{Conclusions}\label{ch:conclusions}
 
@@ -789,14 +1073,33 @@ This chapter summarizes the results with respect to the objectives in Section~\r
 \section{Limitations}\label{sec:limitations}
 
 The prototype covers selected medicinal products and does not replace full pharmaceutical review.
-Its evaluation is technical and functional: rule matching was tested on synthetic patient cases, and the dosing instructions were not clinically validated.
+Rule matching was tested on synthetic patient cases, and the dosing instructions were not clinically validated.
+The qualitative review in Section~\ref{sec:clinician-review} adds feedback from one clinical co-supervisor who had also contributed to the project concept.
+Its observations concern an earlier prototype and do not establish usability across a wider group of users.
 The system is not integrated with hospital information systems or electronic health records.
 
 The system relies on SmPC documents, whose free text and tables are not always convenient for automatic processing.
 A reviewer must interpret each quoted instruction in its original context, including any units or qualifications in table headings and footnotes.
 Approving a rule records a review decision within the application; it is not a clinical validation of that rule.
 
+The clinician review identified a further dependency between rule coverage and practical usefulness.
+Preparing and maintaining reviewed rules requires staff time, an assigned responsibility for updates and a sustainable source of funding.
+Repeated manual entry of patient data adds work, and a lack of approved rules for the requested medicines can reduce the value of the application to its users.
+These organisational constraints affect adoption even when the software returns the expected result for its available knowledge.
+
 \section{Future Work}\label{sec:future-work}
+
+The clinician feedback in Section~\ref{sec:clinician-review} motivates evaluation of the data-entry sequence and the distinction between retrieving a rule and checking a proposed prescription.
+A further study could use defined synthetic tasks with several physicians and measure completion time, input errors and the ability to explain the displayed result.
+
+Integration with a hospital information system could reduce repeated entry of patient parameters and laboratory observations.
+Such work would need to preserve the identity, units and timestamps of imported measurements and the traceability of each assessment.
+
+Another development direction is a centrally maintained collection of reviewed rules that institutions can reuse.
+This would require defined responsibilities for clinical review, funding and updates when source documents change.
+Automatic retrieval of official SmPCs, with document identity checks, version tracking and change detection, could reduce the manual work of maintaining the source collection.
+A detected document change should trigger review of affected rules before they are used with the revised evidence.
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
