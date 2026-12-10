@@ -34,15 +34,45 @@
 
 \afterpage{\blankpage}\clearpage
 
-\begin{flushright}
-    \thispagestyle{empty}
-    \vspace*{\fill}
-    
-    {\em To my \dots}  % parents etc.
-    % \vspace*{\fill}
-\end{flushright}
+\chapter*{Abstract}
+\markboth{Abstract}{Abstract}
 
-\afterpage{\blankpage}\clearpage
+Renal dosing guidance for a medicinal product is published in its Summary of Product Characteristics (SmPC), but it is written as free text and tables that a physician must check manually for every medicine.
+This thesis presents RenalSafe, a prototype clinical decision support system that stores renal dosing guidance from Polish SmPCs as structured rules traceable to the quoted source passage.
+The application estimates renal function with the Cockcroft--Gault and 2021 CKD-EPI creatinine equations, matches each medication deterministically against rules approved by a pharmacist, and returns either the action recorded in the matched rule with its source or a reason for manual review.
+It is implemented as a web application in Go, React and PostgreSQL with separate physician and pharmacist workflows.
+
+Software verification on synthetic patient cases confirmed the reference values of both equations and the expected handling of interval boundaries, review states and measurement uncertainty.
+Successful rule matching was demonstrated with fictional test rules.
+For seven real products without approved rules, all 42 medication results correctly fell back to manual review.
+In a comparison of nine language models on seven Polish SmPCs, the application's strict validator accepted 77 of 189 extraction responses, and 27 responses yielded at least one rule draft.
+These figures describe the extraction workflow and not the clinical correctness of the drafted rules.
+A qualitative review by a clinical co-supervisor found the workflow understandable and identified rule coverage and data entry as barriers to adoption.
+The prototype has not been clinically validated and is not intended for clinical use.
+
+\paragraph{Keywords:} clinical decision support, renal dose adjustment, Summary of Product Characteristics, rule-based system, creatinine clearance, large language models
+
+\chapter*{Streszczenie}
+\markboth{Streszczenie}{Streszczenie}
+
+\begin{center}
+    \textbf{System wspomagania decyzji klinicznych w dostosowaniu dawkowania leków do czynności nerek na podstawie Charakterystyki Produktu Leczniczego}
+\end{center}
+
+Zalecenia dotyczące dawkowania leku u pacjentów z niewydolnością nerek są publikowane w Charakterystyce Produktu Leczniczego (ChPL), jednak w postaci tekstu i tabel, które lekarz musi sprawdzać ręcznie dla każdego leku.
+W pracy przedstawiono RenalSafe, prototyp systemu wspomagania decyzji klinicznych, który przechowuje zalecenia z polskich ChPL w postaci ustrukturyzowanych reguł powiązanych z cytowanym fragmentem dokumentu źródłowego.
+Aplikacja szacuje czynność nerek za pomocą wzorów Cockcrofta--Gaulta oraz CKD-EPI 2021, deterministycznie dopasowuje każdy lek do reguł zatwierdzonych przez farmaceutę i zwraca działanie zapisane w dopasowanej regule wraz ze źródłem albo powód konieczności ręcznej weryfikacji.
+System zrealizowano jako aplikację internetową w technologiach Go, React i PostgreSQL z oddzielnymi ścieżkami pracy lekarza i farmaceuty.
+
+Weryfikacja oprogramowania na syntetycznych przypadkach pacjentów potwierdziła wartości referencyjne obu wzorów oraz oczekiwaną obsługę granic przedziałów, statusów przeglądu i niepewności pomiaru.
+Poprawne dopasowanie reguł wykazano na fikcyjnych regułach testowych.
+Dla siedmiu rzeczywistych produktów bez zatwierdzonych reguł wszystkie 42 wyniki zgodnie z założeniem wymagały ręcznej weryfikacji.
+W porównaniu dziewięciu modeli językowych na siedmiu polskich ChPL ścisły walidator aplikacji zaakceptował 77 ze 189 odpowiedzi, a 27 odpowiedzi dostarczyło co najmniej jeden projekt reguły.
+Wyniki te opisują proces ekstrakcji, a nie kliniczną poprawność proponowanych reguł.
+W jakościowej ocenie współpromotor kliniczny uznał przebieg pracy za zrozumiały, a jako bariery wdrożenia wskazał pokrycie reguł i ręczne wprowadzanie danych.
+Prototyp nie został zwalidowany klinicznie i nie jest przeznaczony do użytku klinicznego.
+
+\paragraph{Słowa kluczowe:} wspomaganie decyzji klinicznych, dawkowanie leków w niewydolności nerek, Charakterystyka Produktu Leczniczego, system regułowy, klirens kreatyniny, duże modele językowe
 
 {
   \hypersetup{linkcolor=black}
@@ -71,7 +101,7 @@ These documents are official and reliable, but they are not convenient for autom
 They are usually available as PDF files, and relevant information may be spread across different sections, such as dosage, contraindications, warnings, and pharmacokinetics. 
 This makes renal dose checking repetitive and time-consuming, especially when a patient receives several drugs at the same time.
 
-The idea for RenalSafe was developed together with Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor of this thesis, in the partnership described in Section~\ref{sec:selected-drug-groups}.
+The idea for RenalSafe was developed together with Dr~Krzysztof Góral, an anesthesiologist and clinical co-supervisor of this thesis, in the partnership described in Section~\ref{sec:selected-drug-groups}.
 It grew out of practical difficulties physicians face in their everyday work when checking renal dosing information for individual medicines.
 Dr~Góral helped shape the project around this recurring task, with the aim of reducing the effort needed to find and review the relevant guidance.
 
@@ -133,7 +163,7 @@ A user with the physician role can enter patient data and request assessments.
 A user with the pharmacist role can review, approve, or reject candidate rules.
 
 Finally, the prototype is designed as an academic and engineering demonstration.
-It is not intended for real clinical use, does not replace the judgement of a physician or pharmacist, and is not certified as medical device software.
+It is not intended for real clinical use, does not replace the judgment of a physician or pharmacist, and is not certified as medical device software.
 
 \section{Thesis Structure}\label{sec:thesis-structure}
 
@@ -141,7 +171,7 @@ Chapter~\ref{ch:background} introduces renal function estimation, the SmPC as a 
 Chapter~\ref{ch:requirements} specifies the requirements of the prototype and describes the selected drugs and source documents.
 Chapter~\ref{ch:design} presents the architecture, the decision model, the knowledge base, and the medication assessment workflow.
 Chapter~\ref{ch:implementation} describes how this design is implemented in the RenalSafe application.
-Chapter~\ref{ch:testing} evaluates rule matching on synthetic patient cases and compares model-assisted extraction from Polish SmPCs.
+Chapter~\ref{ch:testing} verifies the software on synthetic patient cases, compares model-assisted extraction from Polish SmPCs, and reports a qualitative clinician review of the prototype.
 Chapter~\ref{ch:conclusions} summarizes the results with respect to the objectives in Section~\ref{sec:goal-thesis} and discusses limitations and future work.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -329,12 +359,13 @@ Inputs must display their units, and estimates and dosing results must be presen
 Entering a case, locating the reason for a result and opening the cited passage provide concrete tasks for a basic usability assessment with synthetic data.
 
 The implementation must separate calculation, rule evaluation, document processing and persistence so that each can be inspected and tested independently.
-The local deployment and its dependencies must be documented, including the licences of reused components.
+The local deployment and its dependencies must be documented, including the licenses of reused components.
 Verification must cover numerical reference values, interval boundaries, missing inputs, rule review states and source traceability.
 Chapter~\ref{ch:testing} reports the software checks and their limitations.
+
 \section{Selected Drug Groups}\label{sec:selected-drug-groups}
 
-The initial list of medicines was developed as part of a partnership with Wojewódzki Szpital Specjalistyczny we Wrocławiu, in consultation with Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor of this thesis.
+The initial list of medicines was developed as part of a partnership with Wojewódzki Szpital Specjalistyczny we Wrocławiu, in consultation with Dr~Krzysztof Góral, an anesthesiologist and clinical co-supervisor of this thesis.
 The list covered antibiotics, sedatives and antipsychotics, neuromuscular blocking and reversal agents, opioids and other analgesics, gastrointestinal medicines and antiemetics, and cardiovascular and endocrine medicines.
 It provided the starting point for selecting the products used in the prototype.
 Dr~Góral also advised distinguishing oral and intravenous formulations when looking up renal dosing guidance in a product's SmPC.
@@ -505,7 +536,7 @@ Table~\ref{tab:technology-stack} identifies the role of each technology in the i
 
 \begin{table}[htbp]
     \centering
-    \caption[RenalSafe technology stack]{Technologies used to build and run RenalSafe, as specified in the application repository at revision \texttt{9c3cc33}.}
+    \caption[RenalSafe technology stack]{Technologies used to build and run RenalSafe, as specified in the application repository~\cite{miscRenalSafeRepo} at revision \texttt{c5fefba}.}
     \label{tab:technology-stack}
     \begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}
         \toprule
@@ -681,7 +712,7 @@ Approval additionally requires a confirmation that the full SmPC context, applic
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=.85\linewidth,height=.68\textheight,keepaspectratio]{figs/ui-rule-review.png}
-    \caption[Review of a pending candidate rule]{A pending candidate rule as displayed to a pharmacist on the rule review page. The quoted table comes from section 4.2 of the Meronem SmPC. Approval requires the confirmation above the buttons.}
+    \caption[Review of a pending candidate rule]{A pending candidate rule as displayed to a pharmacist on the rule review page. The quoted table comes from section 4.2 of the Meronem SmPC. Approval requires the confirmation above the buttons. The candidate has not been approved, so the decision engine does not use it.}
     \label{fig:ui-rule-review}
 \end{figure}
 
@@ -691,6 +722,13 @@ Approval additionally requires a confirmation that the full SmPC context, applic
 
 Software tests and synthetic patient cases exercise the medication assessment workflow.
 A separate experiment uses public Polish SmPCs to evaluate the optional extraction step during rule preparation.
+The chapter closes with a qualitative review of the prototype by a clinician.
+
+Two kinds of evidence are distinguished throughout.
+\emph{Software verification} shows that the implementation behaves as specified for given inputs and rules.
+\emph{Clinical validation} would show that the dosing actions returned for real medicines and patients are clinically correct.
+This chapter reports software verification, an evaluation of the extraction workflow and a qualitative expert assessment.
+None of them is a clinical validation of an individual drug dose.
 
 \section{Testing Strategy}\label{sec:testing-strategy}
 
@@ -705,7 +743,13 @@ Two sets of cases tested different decisions.
 The first paired fictional patients with official product documents and left the knowledge base without approved rules.
 The second used a fictional product with two rules marked as approved so that the expected action was known on either side of a threshold.
 The renal calculator, rule validation, and decision engine test suites all passed.
-These tests establish software behaviour for specified inputs. Clinical accuracy would require independently reviewed dosing decisions.
+These tests establish software behavior for specified inputs. Clinical accuracy would require independently reviewed dosing decisions.
+
+All results in this chapter refer to revision \texttt{c5fefba} of the RenalSafe repository~\cite{miscRenalSafeRepo}.
+At that revision, the command \texttt{go test ./internal/renal/... ./internal/rules/... ./internal/decision/...}, run in the \texttt{core} directory, repeats the calculator, rule and engine tests without a database or network access.
+The synthetic patient cases and the pinned source documents are stored in the \texttt{data} directory.
+The extraction experiment is stored in \texttt{experiments/modal-comparison}, together with an archive of every saved response.
+Its tables can be rebuilt from that archive without new model requests, whereas repeating the requests depends on hosted model versions that may change.
 
 \section{Synthetic Patient Cases}\label{sec:synthetic-patient-cases}
 
@@ -726,9 +770,13 @@ The engine returned them in the submitted order.
 It reported that no approved rule was available in 41 results. In the remaining case, the request omitted the indication and the engine reported an incomplete medication context.
 All 42 required manual review and contained no dosing action.
 Thus, even when the calculator returned both estimates, the source document alone could not trigger a recommendation.
+These cases verify the safe fallback to manual review for real products.
+Because no rule for these products was approved, they do not test any dosing action for them.
 
 \section{Evaluation of Rule Matching}\label{sec:rule-matching-evaluation}
 
+Successful matches were verified with fictional rules for a fictional product, because no rule for a real product had been approved.
+The rules were constructed to test the engine and do not represent dosing guidance for any medicine.
 The two fictional rules used Cockcroft--Gault CrCl and met at \(30\,\mathrm{mL/min}\).
 The lower interval, \([0,30)\), specified \emph{avoid}. The upper interval, \([30,\infty)\), specified \emph{no change}.
 The boundary test used the creatinine value giving exactly \(30\,\mathrm{mL/min}\) and the next representable floating-point value on either side of that input.
@@ -745,7 +793,7 @@ One fictional rule specified a maximum single dose of 10~mg and a minimum interv
 The engine classified 10~mg every 24~hours as within the rule limits and 11~mg every 12~hours as outside them.
 A prescription expressed in grams required manual review because its dose unit differed from the unit stored in the rule.
 
-\section{Example Recommendations}\label{sec:example-recommendations}
+\section{Worked Example with Fictional Rules}\label{sec:example-recommendations}
 
 This example shows why adding measurement bounds can change a medication result even when the calculated point estimate stays the same.
 It uses the fictional product and two test rules from Section~\ref{sec:rule-matching-evaluation}.
@@ -911,6 +959,10 @@ A reviewer must still confirm the renal metric, the boundaries and the action be
 \subsection{Results and Interpretation}
 \label{ssec:extraction-results}
 
+The figures in this subsection measure the extraction workflow: whether a response passed the application's checks against the cited text and whether it supplied the fields needed for a rule draft.
+They do not measure whether a drafted rule is clinically correct or complete, because no independently annotated reference regimens were available (Section~\ref{ssec:extraction-limitations}).
+An accepted response or a rule draft is therefore a candidate for pharmacist review, not a validated dosing rule.
+
 Table~\ref{tab:extraction-model-comparison} shows what happened to the 21 requests of each model.
 The first four outcome columns partition the requests under the strict check.
 A format error means that the response did not follow the required format, and a cut-off response reached the output limit before completing its answer.
@@ -923,7 +975,7 @@ An accepted statement about renal impairment can still be useful to a reviewer e
 
 \begin{table}[!htb]
     \centering
-    \caption[Extraction outcomes by model]{Extraction outcomes for 21 requests per model. Percentages use 21 requests for each model and 189 for the total.}
+    \caption[Extraction outcomes by model]{Extraction outcomes for 21 requests per model. Percentages use 21 requests for each model and 189 for the total. Acceptance and rule drafts describe the extraction workflow, not the clinical correctness of the extracted rules.}
     \label{tab:extraction-model-comparison}
     \small
     \renewcommand{\arraystretch}{1.15}
@@ -968,6 +1020,7 @@ GPT-5.4 mini completed all 21 requests without malformed or truncated output, at
 Its answers were not free of errors: it copied 22 descending ranges in printed order, cited the wrong evidence block for 25 phrases, and translated the interval unit in six values.
 The reversed ranges explain why the relaxed check raised its acceptance only from 12 to 14.
 Its response time and consistent output format nevertheless support retaining it for the optional extraction step in this prototype.
+This is a choice about the efficiency of candidate preparation; every candidate it produces still requires pharmacist review.
 
 The relaxed check accepted 107 of the 189 responses instead of 77.
 The strict check rejected all 27 responses for Biodacyna, whose source states a threshold in words; the relaxed check accepted 12.
@@ -1017,6 +1070,7 @@ Meronem was the prompt-development document and the only product with automatic 
 GPT-5.4 mini passed all seven checks on each repeat.
 Independent regimen annotations were unavailable at the time of analysis.
 Consequently, the study establishes observed acceptance and draft yield, while the proportion of clinically correct or omitted regimens remains unknown.
+The Meronem checks confirm that expected content was extracted from one document; they do not establish clinical correctness across products.
 
 \section{Clinician Review of the Prototype}
 \label{sec:clinician-review}
@@ -1025,7 +1079,7 @@ Consequently, the study establishes observed acceptance and draft yield, while t
 \label{ssec:clinician-review-method}
 
 \begin{itemize}
-    \item Dr~Krzysztof Góral, an anaesthesiologist and clinical co-supervisor, used the prototype and provided qualitative written feedback.
+    \item Dr~Krzysztof Góral, an anesthesiologist and clinical co-supervisor, used the prototype and provided qualitative written feedback.
     \item The review covered the clarity of the interface, the assessment workflow and practical usefulness in clinical work.
     \item The reviewed version preceded the model-comparison experiment described in Section~\ref{sec:extraction-evaluation}.
 \end{itemize}
@@ -1033,7 +1087,7 @@ Consequently, the study establishes observed acceptance and draft yield, while t
 \subsection{Main Observations}
 \label{ssec:clinician-review-findings}
 
-The reviewer found the interface understandable after an initial period of familiarisation and considered the overall workflow reasonable.
+The reviewer found the interface understandable after an initial period of familiarization and considered the overall workflow reasonable.
 He questioned whether patient biometrics should be entered or corrected before the creatinine observation is selected.
 This identifies the order of data entry as a point to examine in a further usability assessment.
 
@@ -1054,7 +1108,8 @@ This feedback connects the usefulness of the assessment interface to the availab
 \subsection{Interpretation and Limits}
 \label{ssec:clinician-review-interpretation}
 
-The review provides an initial expert assessment of workflow clarity and identifies practical barriers to adoption.
+The review is a qualitative expert assessment of the prototype and its workflow, and it identifies practical barriers to adoption.
+It did not compare any dosing output with a clinical decision, so it is not a clinical validation of the recommendations.
 It suggests that subsequent evaluation should examine both the effort needed to complete an assessment and the effort needed to maintain useful rule coverage.
 The usability observations concern the earlier prototype and should be read in that context.
 The later model-comparison results are evaluated separately in Section~\ref{sec:extraction-evaluation}.
@@ -1070,10 +1125,56 @@ The present feedback supports discussion of perceived usability and usefulness, 
 This chapter summarizes the results with respect to the objectives in Section~\ref{sec:goal-thesis}, describes the limitations of the prototype, and outlines future work.
 
 \section{Summary of Results}\label{sec:summary-results}
+
+The thesis delivered RenalSafe as a working prototype and evaluated it with the evidence described in Chapter~\ref{ch:testing}.
+That evidence consists of software verification, an evaluation of the extraction workflow and a qualitative expert assessment, and it does not include clinical validation.
+The outcomes for objectives \ref{obj:knowledge-base}--\ref{obj:prototype} are summarized below.
+
+\paragraph{Objective~\ref{obj:knowledge-base}: structured, traceable rules.}
+The knowledge base described in Section~\ref{sec:knowledge-base-design} stores each rule with its medication context, renal metric, interval and action, and links it to an exact quotation, section and physical page of a stored SmPC edition.
+The synthetic cases confirmed the stored PDF and text digests of seven products and the quotations of their product contexts (Section~\ref{sec:synthetic-patient-cases}).
+A matched result recorded the identifier and version of the rule and the cited page of its source (Section~\ref{sec:example-recommendations}).
+The representation was therefore implemented and verified.
+The versioned knowledge base contains one pending candidate, for Pradaxa, and no rule for a real product has been approved.
+
+\paragraph{Objective~\ref{obj:calculator}: renal function estimation.}
+The calculator implements the Cockcroft--Gault equation and the 2021 CKD-EPI creatinine equation within an adult, stable-renal-function scope.
+Its Cockcroft--Gault results matched hand-calculated values, and six CKD-EPI estimates agreed with independently calculated references within \(10^{-9}\) in the reported units (Section~\ref{sec:testing-strategy}).
+All 39 synthetic requests returned the expected estimates and warnings.
+Both estimates were returned in 22 requests, indexed eGFR alone in 3, and neither estimate in 14, each time with a stated reason.
+
+\paragraph{Objective~\ref{obj:engine}: deterministic matching with a manual-review fallback.}
+With two fictional test rules meeting at \(30\,\mathrm{mL/min}\), the engine returned the expected action on both sides of the threshold and at the threshold itself (Section~\ref{sec:rule-matching-evaluation}).
+A different medication context, a rule that was not approved, an approval dated after the assessment, or a creatinine interval crossing the rule boundary led to manual review (Sections~\ref{sec:rule-matching-evaluation} and~\ref{sec:example-recommendations}).
+One hundred repetitions of the same assessment produced the same result digest.
+For the seven real products, all 42 medication results required manual review, 41 because no approved rule was available and one because the indication was missing.
+These results verify the matching logic and its safe fallback.
+They do not validate a dosing action for any real medicine, because successful matches were obtained only with fictional rules.
+
+\paragraph{Objective~\ref{obj:extraction-evaluation}: evaluation of model-assisted extraction.}
+Nine language models processed seven Polish SmPCs three times each, giving 189 requests (Section~\ref{sec:extraction-evaluation}).
+The application's strict check accepted 77 responses (41\%), and 27 requests (14\%) yielded at least one rule draft.
+GPT-5.4 mini had the most strictly accepted responses, 12 of 21, completed every request without malformed or truncated output and cost USD~0.24 for all 21 requests.
+The source document influenced the outcome more than the choice of model: no model passed the strict check for three of the seven documents, and rule drafts came from only two.
+A relaxed check written after the failures were examined accepted 107 responses.
+These figures measure how often the extraction workflow produced usable candidates for review.
+They do not measure the clinical correctness or completeness of the drafted rules, which would require independently annotated reference regimens (Section~\ref{ssec:extraction-limitations}).
+
+\paragraph{Objective~\ref{obj:prototype}: working web application.}
+RenalSafe runs locally as a Go service with a React interface and a PostgreSQL database managed by Docker Compose (Chapter~\ref{ch:implementation}).
+Physicians can enter synthetic cases and inspect saved assessments with their source evidence, while pharmacists can prepare, edit, approve or reject candidate rules (Figures~\ref{fig:ui-assessment-result} and~\ref{fig:ui-rule-review}).
+In the qualitative review in Section~\ref{sec:clinician-review}, the clinical co-supervisor found the interface understandable after familiarization and responded positively to deterministic assessment with source citations.
+He also identified manual data entry, the cost of maintaining rules and incomplete rule coverage as barriers to practical use.
+
+Overall, the engineering objectives were met for a verified academic prototype.
+RenalSafe returns a sourced action only when exactly one approved rule applies and otherwise states why manual review is required.
+Its clinical usefulness depends on approved rules for the medicines being checked, which this thesis did not provide or validate.
+
 \section{Limitations}\label{sec:limitations}
 
 The prototype covers selected medicinal products and does not replace full pharmaceutical review.
-Rule matching was tested on synthetic patient cases, and the dosing instructions were not clinically validated.
+Rule matching was verified on synthetic patient cases, and successful matches were demonstrated only with fictional test rules.
+No dosing rule for a real product was approved or clinically validated, so the thesis does not establish the clinical correctness of any individual drug dose.
 The qualitative review in Section~\ref{sec:clinician-review} adds feedback from one clinical co-supervisor who had also contributed to the project concept.
 Its observations concern an earlier prototype and do not establish usability across a wider group of users.
 The system is not integrated with hospital information systems or electronic health records.
@@ -1082,10 +1183,14 @@ The system relies on SmPC documents, whose free text and tables are not always c
 A reviewer must interpret each quoted instruction in its original context, including any units or qualifications in table headings and footnotes.
 Approving a rule records a review decision within the application; it is not a clinical validation of that rule.
 
+The extraction experiment used seven documents and no independently annotated reference regimens.
+Its acceptance and draft-yield figures describe the extraction workflow and do not show whether the extracted rules are clinically correct or complete.
+The relaxed check was designed after the failures had been examined, so its results require confirmation on new documents.
+
 The clinician review identified a further dependency between rule coverage and practical usefulness.
 Preparing and maintaining reviewed rules requires staff time, an assigned responsibility for updates and a sustainable source of funding.
 Repeated manual entry of patient data adds work, and a lack of approved rules for the requested medicines can reduce the value of the application to its users.
-These organisational constraints affect adoption even when the software returns the expected result for its available knowledge.
+These organizational constraints affect adoption even when the software returns the expected result for its available knowledge.
 
 \section{Future Work}\label{sec:future-work}
 
@@ -1099,6 +1204,9 @@ Another development direction is a centrally maintained collection of reviewed r
 This would require defined responsibilities for clinical review, funding and updates when source documents change.
 Automatic retrieval of official SmPCs, with document identity checks, version tracking and change detection, could reduce the manual work of maintaining the source collection.
 A detected document change should trigger review of affected rules before they are used with the revised evidence.
+
+Clinical use would first require approved rules for real products and their clinical validation against independently reviewed dosing decisions.
+For the extraction step, independently annotated reference regimens would allow the correctness and completeness of drafted rules to be measured in addition to their acceptance.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
